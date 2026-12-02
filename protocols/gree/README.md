@@ -25,6 +25,7 @@ other.
 - [Presentation converters](gree-vrf-can-presentation-converters.md) and the
   [machine-readable converters and tables](gree-vrf-can-presentation-converters.json)
 - [Command contract](gree-vrf-can-command-contract.md)
+- [Receive-provider snapshots](gree-vrf-receive-provider.md)
 
 The bridge-record boundary is structural only. Its opaque positions, recipient,
 direction, and trailer remain unspecified; it is not a complete parser or
