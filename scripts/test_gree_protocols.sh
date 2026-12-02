@@ -42,6 +42,8 @@ path, mode = sys.argv[1], sys.argv[2]
 value = json.load(open(path, encoding="utf-8"))
 if mode == "split-register":
     value[1]["reads"][0].update(raw="3412", receipt=2)
+elif mode == "drop-bit-register":
+    value[:] = [vector for vector in value if not vector.get("bits", False)]
 elif mode == "checksum":
     value["checksum"]["table"][0] = "0x01"
 elif mode == "duplicate-key":
@@ -243,3 +245,8 @@ split_register="$work/split-register"
 copy_gree "$split_register"
 mutate_json "$split_register/protocols/gree/gree-vrf-can-register-model-vectors.json" split-register
 expect_fail "split register read" "$split_register/protocols/gree" "register image vector never join from separate fragments"
+
+bit_register="$work/bit-register"
+copy_gree "$bit_register"
+mutate_json "$bit_register/protocols/gree/gree-vrf-can-register-model-vectors.json" drop-bit-register
+expect_fail "missing bit register vector" "$bit_register/protocols/gree" "register image vectors missing coverage: unaligned bits"

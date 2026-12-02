@@ -13,22 +13,38 @@ def register_coordinates(frame, bits):
     return dict(enumerate(values, start))
 
 
-def register_read(receipts, coordinate, width):
-    span = range(coordinate, coordinate + width)
+def register_read(receipts, span):
     for receipt, coords in reversed(list(enumerate(receipts, 1))):
         if all(index in coords for index in span):
             return bytes(coords[index] for index in span).hex(), receipt
     return "", 0
 
 
-def check_register_image_vectors(vectors):
+def check_register_image_vectors(vectors, bit_types):
+    required = {"unaligned bits", "odd-coordinate value", "split value"}
     for vector in vectors:
-        receipts = [register_coordinates(frame, vector.get("bits", False)) for frame in vector["frames"]]
+        name, identifier = vector["name"], vector["id"]
+        bits = vector.get("bits", False)
+        if identifier >> 14 not in (0xF7 << 7 | 0x7F, 0xE7 << 7 | 0x7F):
+            raise AssertionError(f"register image vector {name}: expected a data-family identifier")
+        if bits != ((identifier & 0x7F) in bit_types):
+            raise AssertionError(f"register image vector {name}: coordinate kind disagrees with dictionary")
+        if not vector["frames"] or not vector["reads"]:
+            raise AssertionError(f"register image vector {name}: expected frames and reads")
+        receipts = [register_coordinates(frame, bits) for frame in vector["frames"]]
+        if bits and any(min(coords) % 8 for coords in receipts):
+            required.discard("unaligned bits")
         for read in vector["reads"]:
-            got = register_read(receipts, read["coordinate"], read["width"])
+            coordinate, width = read["coordinate"], read["width"]
+            span = range(coordinate, coordinate + width)
+            got = register_read(receipts, span)
             want = read["raw"], read["receipt"]
             if got != want:
-                raise AssertionError(
-                    f"register image vector {vector['name']} at {read['coordinate']}: "
-                    f"expected {want}, got {got}"
-                )
+                raise AssertionError(f"register image vector {name} at {coordinate}: expected {want}, got {got}")
+            if not bits and width == 2:
+                if coordinate % 2 and got[1]:
+                    required.discard("odd-coordinate value")
+                if not got[1] and all(any(index in coords for coords in receipts) for index in span):
+                    required.discard("split value")
+    if required:
+        raise AssertionError("register image vectors missing coverage: " + ", ".join(sorted(required)))

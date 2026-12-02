@@ -1985,11 +1985,13 @@ def check_map_resolution(profile: dict[str, object], command_map: dict[str, obje
 
 
 def check_register_documents(root: Path, documents: dict[str, object]) -> None:
-    check_register_image_vectors(documents["gree-vrf-can-register-model-vectors.json"])
     value_types = documents["gree-vrf-can-value-types.json"]
     check_value_type_vectors(value_types)
     check_converters(root, documents["gree-vrf-can-presentation-converters.json"])
     value_ranges, bit_index = check_dictionary(documents, value_types)
+    check_register_image_vectors(
+        documents["gree-vrf-can-register-model-vectors.json"], {register for register, _ in bit_index}
+    )
     check_map_resolution(documents["gree-vrf-can-profile.json"], documents["gree-vrf-command-map.json"], value_ranges, bit_index)
     spec = (root / "vrf-canbus.md").read_text(encoding="utf-8")
     if "a documented map row of any source-key type reaches lookup after structural frame gates" not in spec:

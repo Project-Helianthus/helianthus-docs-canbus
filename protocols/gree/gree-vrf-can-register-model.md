@@ -135,8 +135,17 @@ from `0x5f` to `0x97`, the 32-bit value `27:65`, and the 16-bit values `10:1b`,
 
 The [register image vectors](gree-vrf-can-register-model-vectors.json) are
 synthetic examples of partial updates, complete values at odd byte coordinates,
-split values, and unaligned bit frames. A receipt is the one-based index of the
-frame supplying the whole read. Receipt zero denotes an absent read.
+split values, and unaligned bit frames. Each vector supplies one extended
+register identifier (`id`), value-bearing frames of 2 to 8 bytes within the
+coordinate space, and the expected reads. The identifier and coordinates are
+decimal. Frames and `raw` are hex bytes in wire and coordinate order,
+respectively. The optional `bits` flag selects bit coordinates and a single
+result byte (00 or 01).
+
+The read uses the latest frame that covers its entire width. A later narrower
+frame can update a one-byte read while a wider read still uses the older
+complete frame. A receipt is the one-based index of that frame. Receipt zero
+denotes an absent read.
 
 Conventions that are not rules:
 
