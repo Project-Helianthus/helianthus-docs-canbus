@@ -432,6 +432,13 @@ EXPECTED_COMMAND_ENCODINGS = {
     "0x73": {"data": ["register_index", "0x03", "value_lo", "value_hi"], "dlc": 4, "kind": "u16_le"},
 }
 
+COMMAND_CONFLICT_KEYS = {
+    "0x14": "0x73:0x04",
+    "0x18": "0x73:0x08",
+    "0x1a": "0x73:0x0a",
+    "0x2b": "0x71:0xb5",
+}
+
 EXPECTED_FRAME_RULES = [
     {
         "condition": {"eq": [{"var": "frame_start_key"}, "0x3d00"]},
@@ -1229,7 +1236,8 @@ def check_can(profile: dict[str, object], command_map: dict[str, object], uart: 
     property_profiles = uart["property_profiles"]
     for entry_id, (entry, expected_raw) in enumerate(zip(entries, EXPECTED_COMMAND_RAW_VALUES)):
         id_text = f"0x{entry_id:02x}"
-        if set(entry) != row_fields:
+        expected_fields = row_fields | ({"conflict"} if id_text in COMMAND_CONFLICT_KEYS else set())
+        if set(entry) != expected_fields:
             fail(f"CAN command row {id_text} fields changed")
         actual_raw = parse_hex(entry.get("raw_u16le"), 4, f"CAN command row {id_text} raw value is invalid")
         if expected_raw == 0xFFFF:
@@ -1999,11 +2007,27 @@ def check_map_resolution(profile: dict[str, object], command_map: dict[str, obje
     print(f"register dictionary: 0 unresolved; label-only rows {counts}")
 
 
+def check_command_conflicts(command_map: dict[str, object], settings: dict[str, object]) -> None:
+    marked = {f"{entry['type']}:{entry['coordinate']}" for entry in settings["entries"] if entry.get("conflict") and "coordinate" in entry}
+    for row in command_map["entries"]:
+        key = COMMAND_CONFLICT_KEYS.get(row["id"])
+        if key is None:
+            continue
+        note = row["conflict"]
+        if not isinstance(note, dict) or set(note) != {"dictionary_key", "note"}:
+            fail(f"CAN command row {row['id']} conflict must cite the dictionary")
+        if note["dictionary_key"] != key or key not in marked:
+            fail(f"CAN command row {row['id']} conflict has no matching dictionary marker")
+        if not isinstance(note["note"], str) or not note["note"].strip():
+            fail(f"CAN command row {row['id']} conflict note is empty")
+
+
 def check_register_documents(root: Path, documents: dict[str, object]) -> None:
     value_types = documents["gree-vrf-can-value-types.json"]
     check_value_type_vectors(value_types)
     check_converters(root, documents["gree-vrf-can-presentation-converters.json"])
     value_ranges, bit_index = check_dictionary(documents, value_types)
+    check_command_conflicts(documents["gree-vrf-command-map.json"], documents["dictionary/settings.json"])
     check_register_image_vectors(
         documents["gree-vrf-can-register-model-vectors.json"], {register for register, _ in bit_index}
     )

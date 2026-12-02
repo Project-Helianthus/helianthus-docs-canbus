@@ -276,6 +276,10 @@
     },
     {
       "classification": "supported",
+      "conflict": {
+        "dictionary_key": "0x73:0x04",
+        "note": "The candidate label names an upper limit and the dictionary names a lower limit. The comparison used by the unit is unresolved."
+      },
       "encoding": "u16_le",
       "id": "0x14",
       "profile_a_candidate_labels": [
@@ -316,6 +320,10 @@
     },
     {
       "classification": "supported",
+      "conflict": {
+        "dictionary_key": "0x73:0x08",
+        "note": "The candidate label names an upper limit and the dictionary names a lower limit. The comparison used by the unit is unresolved."
+      },
       "encoding": "u16_le",
       "id": "0x18",
       "profile_a_candidate_labels": [
@@ -338,6 +346,10 @@
     },
     {
       "classification": "supported",
+      "conflict": {
+        "dictionary_key": "0x73:0x0a",
+        "note": "The candidate label names an upper limit and the dictionary names a lower limit. The comparison used by the unit is unresolved."
+      },
       "encoding": "u16_le",
       "id": "0x1a",
       "profile_a_candidate_labels": [
@@ -529,6 +541,10 @@
     },
     {
       "classification": "supported",
+      "conflict": {
+        "dictionary_key": "0x71:0xb5",
+        "note": "The dictionary defines a commissioning key. This candidate label supplies no defined automatic-cleaning value."
+      },
       "encoding": "u8",
       "id": "0x2b",
       "profile_a_candidate_labels": [
