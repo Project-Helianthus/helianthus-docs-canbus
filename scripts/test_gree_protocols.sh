@@ -66,6 +66,13 @@ elif mode == "changed-label-only-count":
             break
 elif mode == "missing-label-only":
     value["entries"] = [row for row in value["entries"] if (row["type"], row.get("coordinate")) != ("0x71", "0x15")]
+elif mode == "missing-command-conflict":
+    del value["entries"][0x2b]["conflict"]
+elif mode == "missing-setting-conflict":
+    for row in value["entries"]:
+        if (row["type"], row.get("coordinate")) == ("0x71", "0xb5"):
+            del row["conflict"]
+            break
 elif mode == "electrical-true":
     value["claims"]["electrical"] = True
 elif mode == "live-true":
@@ -131,6 +138,17 @@ missing_label_only="$work/missing-label-only"
 copy_gree "$missing_label_only"
 mutate_json "$missing_label_only/protocols/gree/dictionary/settings.json" missing-label-only
 expect_fail "missing label-only entry" "$missing_label_only/protocols/gree" "per-slice counts changed"
+
+bad_command_conflict="$work/missing-command-conflict"
+copy_gree "$bad_command_conflict"
+mutate_json "$bad_command_conflict/protocols/gree/gree-vrf-command-map.json" missing-command-conflict
+expect_fail "missing command conflict" "$bad_command_conflict/protocols/gree" "CAN command row 0x2b fields changed"
+
+bad_setting_conflict="$work/missing-setting-conflict"
+copy_gree "$bad_setting_conflict"
+mutate_json "$bad_setting_conflict/protocols/gree/dictionary/settings.json" missing-setting-conflict
+expect_fail "missing setting conflict" "$bad_setting_conflict/protocols/gree" "CAN command row 0x2b conflict has no matching dictionary marker"
+
 
 for mode in electrical-true live-true writes-safe-true writes-enabled-false; do
   fixture="$work/can-$mode"

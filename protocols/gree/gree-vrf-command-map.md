@@ -58,7 +58,8 @@ meaning.
 
 Two groups of candidate labels disagree with the
 [parameter dictionary](gree-vrf-can-dictionary.md#conflicts). This page
-chooses no side:
+chooses no side. The JSON table gives each affected row a conflict note with
+its dictionary key.
 
 | Rows | Registers | Candidate labels | Dictionary definition |
 | --- | --- | --- | --- |
