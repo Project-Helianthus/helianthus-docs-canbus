@@ -25,6 +25,7 @@ required=(
   'protocols/gree/gree-vrf-property-catalog.md'
   'protocols/gree/gree-vrf-uart-vectors.json'
   'protocols/gree/gree-vrf-can-register-model.md'
+  'protocols/gree/gree-vrf-can-register-model-vectors.json'
   'protocols/gree/gree-vrf-can-value-types.json'
   'protocols/gree/gree-vrf-can-dictionary.md'
   'protocols/gree/dictionary/identity.json'

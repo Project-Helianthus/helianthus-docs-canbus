@@ -40,7 +40,9 @@ import sys
 
 path, mode = sys.argv[1], sys.argv[2]
 value = json.load(open(path, encoding="utf-8"))
-if mode == "checksum":
+if mode == "split-register":
+    value[1]["reads"][0].update(raw="3412", receipt=2)
+elif mode == "checksum":
     value["checksum"]["table"][0] = "0x01"
 elif mode == "duplicate-key":
     value["entries"].append(json.loads(json.dumps(value["entries"][0])))
@@ -236,3 +238,8 @@ json.dump(value, open(path, "w", encoding="utf-8"), indent=2, ensure_ascii=True)
 open(path, "a", encoding="utf-8").write("\n")
 PY
 expect_fail "oil-return description" "$oil_return/protocols/gree" "oil-return line description changed"
+
+split_register="$work/split-register"
+copy_gree "$split_register"
+mutate_json "$split_register/protocols/gree/gree-vrf-can-register-model-vectors.json" split-register
+expect_fail "split register read" "$split_register/protocols/gree" "register image vector never join from separate fragments"

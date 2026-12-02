@@ -12,6 +12,8 @@ import sys
 from decimal import Decimal, ROUND_DOWN, ROUND_HALF_EVEN, ROUND_HALF_UP
 from pathlib import Path
 
+from validate_gree_register_vectors import check_register_image_vectors
+
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_FILES = (
@@ -619,6 +621,7 @@ EXPECTED_FILES = (
     "gree-vrf-can-qualification-card-v1.md",
     "gree-vrf-can-profile.json",
     "gree-vrf-can-register-model.md",
+    "gree-vrf-can-register-model-vectors.json",
     "gree-vrf-receive-provider.md",
     "gree-vrf-can-value-types.json",
     "gree-vrf-command-map.json",
@@ -1982,6 +1985,7 @@ def check_map_resolution(profile: dict[str, object], command_map: dict[str, obje
 
 
 def check_register_documents(root: Path, documents: dict[str, object]) -> None:
+    check_register_image_vectors(documents["gree-vrf-can-register-model-vectors.json"])
     value_types = documents["gree-vrf-can-value-types.json"]
     check_value_type_vectors(value_types)
     check_converters(root, documents["gree-vrf-can-presentation-converters.json"])

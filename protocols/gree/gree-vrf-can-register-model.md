@@ -133,6 +133,11 @@ from `0x5f` to `0x97`, the 32-bit value `27:65`, and the 16-bit values `10:1b`,
 [CAN bus contract](vrf-canbus.md#receive-layout) belongs to its
 `u16_le_byte_stream` map rows; it is not a property of registers.
 
+The [register image vectors](gree-vrf-can-register-model-vectors.json) are
+synthetic examples of partial updates, complete values at odd byte coordinates,
+split values, and unaligned bit frames. A receipt is the one-based index of the
+frame supplying the whole read. Receipt zero denotes an absent read.
+
 Conventions that are not rules:
 
 - Coordinates below `0x50` usually hold indoor-side values and coordinates from
