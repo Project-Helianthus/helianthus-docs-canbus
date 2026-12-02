@@ -25,29 +25,11 @@ other.
 - [Presentation converters](gree-vrf-can-presentation-converters.md) and the
   [machine-readable converters and tables](gree-vrf-can-presentation-converters.json)
 - [Command contract](gree-vrf-can-command-contract.md)
+- [Receive-provider snapshots](gree-vrf-receive-provider.md)
 
 The bridge-record boundary is structural only. Its opaque positions, recipient,
 direction, and trailer remain unspecified; it is not a complete parser or
 serializer contract.
-
-## Receive-provider snapshots
-
-The receive-only registry provider groups register images by native identifier
-family and unit on the configured CAN interface. A unit snapshot carries its
-source generation and the device class resolved from a complete device
-identifier at coordinate `10:04`. Typed points come from the retained image for
-the selected register type. Their presence and decoding follow the
-[CAN register model](gree-vrf-can-register-model.md).
-
-The provider counts refused new images when its per-interface image bound is
-reached. A refused identity image supplies no device class. A frame's existing
-opaque map projection can still be updated. Frames for an already retained
-image can continue updating that image. Snapshots are detached, and only the
-active receive generation can update them. Historical units remain visible
-with their previous generation until replaced or evicted.
-
-Offline replay covers outdoor and indoor identities, typed points, the bound
-and a stop and restart. The receive provider has no transmit path.
 
 ## UART
 

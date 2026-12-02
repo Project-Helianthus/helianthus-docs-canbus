@@ -619,6 +619,7 @@ EXPECTED_FILES = (
     "gree-vrf-can-qualification-card-v1.md",
     "gree-vrf-can-profile.json",
     "gree-vrf-can-register-model.md",
+    "gree-vrf-receive-provider.md",
     "gree-vrf-can-value-types.json",
     "gree-vrf-command-map.json",
     "gree-vrf-command-map.md",
