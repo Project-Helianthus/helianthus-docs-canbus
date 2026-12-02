@@ -52,6 +52,10 @@ They are published at the repository owner's direction (issue #50), and
 the public-URL rule in `AGENTS.md` is waived for them only. Native labels
 appear as identifiers. English renderings are in our words.
 
+The [public frame comparison](gree-vrf-can-register-model.md#public-frame-comparison)
+corroborates the `0xf7` and `0xe7` identifier class fields, the `0x7f` field
+in bits 20 through 14 and payloads from two to eight bytes.
+
 ## Safety Boundary
 
 The transport sends the frames a driver submits through its send API and
