@@ -120,9 +120,11 @@ Register identity and updates:
   state. A value that never arrived is absent, never zero.
 - `dlc < 8` does not mark the end of a register. A partial update does not
   invalidate the other values of the register.
-- A multi-byte value is taken only when all of its bytes arrive in one frame.
-  Bytes of different frames are never joined. Reassembly across frames, cycle
-  identification and freshness are not defined.
+- A read uses the latest frame covering its entire width. For a multi-byte
+  read, a narrower overlapping frame can update individual coordinates
+  while the earlier complete value retains its original receipt.
+  Bytes of different frames are never joined.
+  Reassembly across frames, cycle identification and freshness are not defined.
 - An enumeration value without a label is kept as a number.
 - No raw value is a universal marker for an absent sensor. A temperature byte
   of `0x46` is not such a marker.
@@ -132,6 +134,18 @@ from `0x5f` to `0x97`, the 32-bit value `27:65`, and the 16-bit values `10:1b`,
 `10:1d` and `11:05`. The even-start gate of the
 [CAN bus contract](vrf-canbus.md#receive-layout) belongs to its
 `u16_le_byte_stream` map rows; it is not a property of registers.
+
+The [register image vectors](gree-vrf-can-register-model-vectors.json) are
+synthetic examples of partial updates, complete values at odd byte coordinates,
+split values, and unaligned bit frames. Each vector supplies one extended
+register identifier (`id`), value-bearing frames of 2 to 8 bytes within the
+coordinate space, and the expected reads. The identifier and coordinates are
+decimal. Frames and `raw` are hex bytes in wire and coordinate order,
+respectively. The optional `bits` flag selects bit coordinates and a single
+result byte (00 or 01).
+
+A receipt is the one-based index of the frame used by the read. Receipt zero
+denotes an absent read.
 
 Conventions that are not rules:
 

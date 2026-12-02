@@ -12,6 +12,8 @@ import sys
 from decimal import Decimal, ROUND_DOWN, ROUND_HALF_EVEN, ROUND_HALF_UP
 from pathlib import Path
 
+from validate_gree_register_vectors import check_register_image_vectors
+
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_FILES = (
@@ -619,6 +621,7 @@ EXPECTED_FILES = (
     "gree-vrf-can-qualification-card-v1.md",
     "gree-vrf-can-profile.json",
     "gree-vrf-can-register-model.md",
+    "gree-vrf-can-register-model-vectors.json",
     "gree-vrf-receive-provider.md",
     "gree-vrf-can-value-types.json",
     "gree-vrf-command-map.json",
@@ -1986,6 +1989,9 @@ def check_register_documents(root: Path, documents: dict[str, object]) -> None:
     check_value_type_vectors(value_types)
     check_converters(root, documents["gree-vrf-can-presentation-converters.json"])
     value_ranges, bit_index = check_dictionary(documents, value_types)
+    check_register_image_vectors(
+        documents["gree-vrf-can-register-model-vectors.json"], {register for register, _ in bit_index}
+    )
     check_map_resolution(documents["gree-vrf-can-profile.json"], documents["gree-vrf-command-map.json"], value_ranges, bit_index)
     spec = (root / "vrf-canbus.md").read_text(encoding="utf-8")
     if "a documented map row of any source-key type reaches lookup after structural frame gates" not in spec:
