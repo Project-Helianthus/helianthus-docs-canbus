@@ -122,9 +122,9 @@ Register identity and updates:
   invalidate the other values of the register.
 - A read uses the latest frame covering its entire width. For a multi-byte
   read, a narrower overlapping frame can update individual coordinates
-  while the earlier complete value retains its original receipt. Bytes of
-  different frames are never joined. Reassembly across frames, cycle
-  identification and freshness are not defined.
+  while the earlier complete value retains its original receipt.
+  Bytes of different frames are never joined.
+  Reassembly across frames, cycle identification and freshness are not defined.
 - An enumeration value without a label is kept as a number.
 - No raw value is a universal marker for an absent sensor. A temperature byte
   of `0x46` is not such a marker.
