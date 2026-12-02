@@ -120,8 +120,10 @@ Register identity and updates:
   state. A value that never arrived is absent, never zero.
 - `dlc < 8` does not mark the end of a register. A partial update does not
   invalidate the other values of the register.
-- A multi-byte value is taken only when all of its bytes arrive in one frame.
-  Bytes of different frames are never joined. Reassembly across frames, cycle
+- A read uses the latest frame covering its entire width. For a multi-byte
+  read, a narrower overlapping frame can update individual coordinates
+  while the earlier complete value retains its original receipt. Bytes of
+  different frames are never joined. Reassembly across frames, cycle
   identification and freshness are not defined.
 - An enumeration value without a label is kept as a number.
 - No raw value is a universal marker for an absent sensor. A temperature byte
@@ -142,9 +144,7 @@ decimal. Frames and `raw` are hex bytes in wire and coordinate order,
 respectively. The optional `bits` flag selects bit coordinates and a single
 result byte (00 or 01).
 
-The read uses the latest frame that covers its entire width. A later narrower
-frame can update a one-byte read while a wider read still uses the older
-complete frame. A receipt is the one-based index of that frame. Receipt zero
+A receipt is the one-based index of the frame used by the read. Receipt zero
 denotes an absent read.
 
 Conventions that are not rules:
