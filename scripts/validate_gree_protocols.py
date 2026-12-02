@@ -2022,7 +2022,40 @@ def check_command_conflicts(command_map: dict[str, object], settings: dict[str, 
             fail(f"CAN command row {row['id']} conflict note is empty")
 
 
+def device_class_index(classes: dict[str, object]) -> dict[str, str]:
+    expected_counts = {"outdoor_unit": 36, "indoor_unit": 57, "hot_water_unit": 2, "water_tank": 1}
+    if set(classes) != set(expected_counts):
+        fail("device-class names changed")
+    by_identifier = {}
+    for name, count in expected_counts.items():
+        record = classes[name]
+        if len(record["identifiers"]) != count or record["count"] != count:
+            fail(f"device-class {name} has an unexpected identifier count")
+        for row in record["identifiers"]:
+            identifier = row["identifier"]
+            parse_hex(identifier, 4, "invalid device-class identifier")
+            if identifier in by_identifier:
+                fail(f"duplicate device-class identifier {identifier}")
+            by_identifier[identifier] = name
+    return by_identifier
+
+
+def check_device_classes(document: dict[str, object], profile: dict[str, object]) -> None:
+    by_identifier = device_class_index(document["classes"])
+    for row in document["identifiers_without_class"]:
+        if row["identifier"] in by_identifier:
+            fail(f"unclassified identifier {row['identifier']} appears in a device-class")
+    selectors = document["m115_selectors"]
+    if [row["identifier"] for row in selectors] != profile["profile_selection"]["profile_b_product_ids"]:
+        fail("device-class M115 selectors disagree with the CAN profile")
+    for row in selectors:
+        identifier = row["identifier"]
+        if row["class"] != by_identifier.get(identifier):
+            fail(f"device-class M115 selector {identifier} disagrees with the class table")
+
+
 def check_register_documents(root: Path, documents: dict[str, object]) -> None:
+    check_device_classes(documents["gree-vrf-can-device-classes.json"], documents["gree-vrf-can-profile.json"])
     value_types = documents["gree-vrf-can-value-types.json"]
     check_value_type_vectors(value_types)
     check_converters(root, documents["gree-vrf-can-presentation-converters.json"])

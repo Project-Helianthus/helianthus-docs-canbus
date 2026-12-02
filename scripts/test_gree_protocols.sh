@@ -50,6 +50,11 @@ elif mode == "duplicate-key":
     value["entries"].append(json.loads(json.dumps(value["entries"][0])))
 elif mode == "unknown-type":
     value["entries"][0]["value_type"] = "notAType"
+elif mode == "duplicate-class":
+    identifiers = value["classes"]
+    identifiers["indoor_unit"]["identifiers"][0]["identifier"] = identifiers["outdoor_unit"]["identifiers"][0]["identifier"]
+elif mode == "incorrect-selector-class":
+    value["m115_selectors"][0]["class"] = None
 elif mode == "overlap":
     value["entries"][0]["width"] = 4
 elif mode == "unresolved":
@@ -108,6 +113,12 @@ duplicate="$work/duplicate-key"
 copy_gree "$duplicate"
 mutate_json "$duplicate/protocols/gree/dictionary/identity.json" duplicate-key
 expect_fail "duplicated dictionary key" "$duplicate/protocols/gree" "duplicated dictionary key"
+
+for mode in duplicate-class incorrect-selector-class; do
+  copy_gree "$work/$mode"
+  mutate_json "$work/$mode/protocols/gree/gree-vrf-can-device-classes.json" "$mode"
+  expect_fail "$mode" "$work/$mode/protocols/gree" "device-class"
+done
 
 unknown="$work/unknown-type"
 copy_gree "$unknown"
