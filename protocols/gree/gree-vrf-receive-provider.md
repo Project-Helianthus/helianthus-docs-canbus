@@ -14,6 +14,22 @@ image can continue updating that image. Snapshots are detached, and only the
 active receive generation can update them. Historical units remain visible
 with their previous generation until replaced or evicted.
 
+## Managed driver native point members
+
+The managed CAN driver's generic native namespace scopes each point to the
+interface instance. Its local name is
+`point.<family>.<unit>.<type>.<coordinate>.<kind>`. Family is `data` or
+`addressed_data`. Unit and type use two hexadecimal digits and coordinate
+uses four. Kind is `byte`, `bit`, or `container`. The point body makes the
+observed device class available as evidence.
+
+A data report and an addressed-data report for the same coordinates are
+available through separate members. Resolving the device class updates the
+point evidence on the existing member. Presentation results add the
+`presentation.` prefix to that same point name.
+[Managed driver code](https://github.com/Project-Helianthus/helianthus-canbusreg/blob/b43b6ab6ec8d77e509b6f4ece1f5ca48aa408633/driver/can_factory_gree.go)
+and [offline namespace replay](https://github.com/Project-Helianthus/helianthus-canbusreg/blob/b43b6ab6ec8d77e509b6f4ece1f5ca48aa408633/driver/can_factory_gree_member_test.go) cover this contract.
+
 ## Offline evidence
 
 The [registry provider at the reviewed revision](https://github.com/Project-Helianthus/helianthus-canbusreg/blob/804ee8a6e76f3f938aadd7f385dd02b645515458/gree_vrf_provider.go)
