@@ -65,6 +65,17 @@ unit, enumeration or effect. Of the published rows, 17 of 94 `M94` rows,
 21 of 115 `M115` rows and 16 of 47 encodable command rows resolve to
 label-only entries.
 
+For both maps, `10:02` through `10:05` are individual byte sources within the
+two dictionary words at `10:02` and `10:04`. The map copies the selected
+byte. A `u16_le_byte_stream` map source can also address either byte of a
+two-byte dictionary entry.
+
+Some `0x73` command coordinates are inside two-byte dictionary entries with
+earlier starts: `01`, `03`, `05`, `07`, `09`, `0b`, `17`, and `27`.
+The command uses its published coordinate and encoding. The dictionary
+connection establishes overlap, while the relationship between those
+commands and the earlier-starting dictionary values remains unknown.
+
 ## Reading the Dictionary
 
 - A position without a definition is not a zero, reserved or absent byte; it

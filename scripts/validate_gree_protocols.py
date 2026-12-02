@@ -1909,6 +1909,10 @@ def check_dictionary(documents: dict[str, object], value_types: dict[str, object
     return value_ranges, bit_index
 
 
+LABEL_ONLY_KINDS = {"label_only_value", "label_only_bit"}
+IDENTITY_BYTE_KEYS = {0x1002, 0x1003, 0x1004, 0x1005}
+
+
 def resolve_map_row(source_key: str, source_kind: str, value_ranges: dict[int, list[tuple[int, int, str]]], bit_index: dict[tuple[int, int], str]) -> str:
     key = int(source_key, 16)
     type_id, coordinate = key >> 8, key & 0xFF
@@ -1916,8 +1920,9 @@ def resolve_map_row(source_key: str, source_kind: str, value_ranges: dict[int, l
     if source_kind == "bit":
         kind = bit_index.get((type_id, coordinate))
     elif source_kind in {"u8", "u16_le_byte_stream"}:
+        width = 2 if source_kind == "u16_le_byte_stream" or key in IDENTITY_BYTE_KEYS else 1
         for start, end, entry_kind in value_ranges.get(type_id, []):
-            if start <= coordinate < end:
+            if start <= coordinate < end and end - start == width:
                 kind = entry_kind
                 break
     if kind is None:
@@ -1935,16 +1940,20 @@ def note_gate_coverage(source_key: str, source_kind: str, coverage: dict[str, bo
         fail("map key 0x1e13 is not the documented outside-gate row")
 
 
-def check_profile_maps(profile: dict[str, object], value_ranges: dict[int, list[tuple[int, int, str]]], bit_index: dict[tuple[int, int], str]) -> None:
+def check_profile_maps(profile: dict[str, object], value_ranges: dict[int, list[tuple[int, int, str]]], bit_index: dict[tuple[int, int], str]) -> dict[str, int]:
     coverage = {"inside": False, "outside": False}
+    counts = {"M94": 0, "M115": 0}
     for item in profile["maps"]:
-        if item.get("name") not in {"M94", "M115"}:
+        name = item.get("name")
+        if name not in counts:
             continue
         for entry in item["entries"]:
-            resolve_map_row(entry["source_key"], entry["source_kind"], value_ranges, bit_index)
+            kind = resolve_map_row(entry["source_key"], entry["source_kind"], value_ranges, bit_index)
+            counts[name] += kind in LABEL_ONLY_KINDS
             note_gate_coverage(entry["source_key"], entry["source_kind"], coverage)
     if not coverage["outside"] or not coverage["inside"]:
         fail("map rows do not cover both gate and outside-gate source-key types")
+    return counts
 
 
 def command_source_kind(encoding: str, register: str) -> str:
@@ -1957,8 +1966,9 @@ def command_source_kind(encoding: str, register: str) -> str:
     fail(f"unresolved map row {register}")
 
 
-def check_command_rows(command_map: dict[str, object], value_ranges: dict[int, list[tuple[int, int, str]]], bit_index: dict[tuple[int, int], str]) -> None:
+def check_command_rows(command_map: dict[str, object], value_ranges: dict[int, list[tuple[int, int, str]]], bit_index: dict[tuple[int, int], str]) -> int:
     counts = {"supported": 0, "reserved_sentinel": 0, "unsupported_width": 0}
+    label_only = 0
     for entry in command_map["entries"]:
         classification = entry["classification"]
         if classification == "reserved_sentinel":
@@ -1973,15 +1983,20 @@ def check_command_rows(command_map: dict[str, object], value_ranges: dict[int, l
             continue
         if classification != "supported":
             fail(f"unexpected command classification {classification}")
-        resolve_map_row(entry["register"], command_source_kind(entry["encoding"], entry["register"]), value_ranges, bit_index)
+        kind = resolve_map_row(entry["register"], command_source_kind(entry["encoding"], entry["register"]), value_ranges, bit_index)
+        label_only += kind in LABEL_ONLY_KINDS
         counts[classification] += 1
     if (counts["supported"], counts["reserved_sentinel"], counts["unsupported_width"]) != (47, 40, 1):
         fail("encodable command row count changed")
+    return label_only
 
 
 def check_map_resolution(profile: dict[str, object], command_map: dict[str, object], value_ranges: dict[int, list[tuple[int, int, str]]], bit_index: dict[tuple[int, int], str]) -> None:
-    check_profile_maps(profile, value_ranges, bit_index)
-    check_command_rows(command_map, value_ranges, bit_index)
+    counts = check_profile_maps(profile, value_ranges, bit_index)
+    counts["commands"] = check_command_rows(command_map, value_ranges, bit_index)
+    if counts != {"M94": 17, "M115": 21, "commands": 16}:
+        fail(f"register dictionary label-only counts changed: {counts}")
+    print(f"register dictionary: 0 unresolved; label-only rows {counts}")
 
 
 def check_register_documents(root: Path, documents: dict[str, object]) -> None:

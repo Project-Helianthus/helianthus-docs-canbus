@@ -57,6 +57,15 @@ elif mode == "unresolved":
         if item.get("name") == "M94":
             item["entries"][0]["source_key"] = "0x0001"
             break
+elif mode == "wrong-map-width":
+    value["maps"][0]["entries"][0]["source_key"] = "0x101b"
+elif mode == "changed-label-only-count":
+    for row in value["maps"][0]["entries"]:
+        if row["source_key"] == "0x2111":
+            row["source_key"] = "0x2114"
+            break
+elif mode == "missing-label-only":
+    value["entries"] = [row for row in value["entries"] if (row["type"], row.get("coordinate")) != ("0x71", "0x15")]
 elif mode == "electrical-true":
     value["claims"]["electrical"] = True
 elif mode == "live-true":
@@ -107,6 +116,21 @@ unresolved="$work/unresolved"
 copy_gree "$unresolved"
 mutate_json "$unresolved/protocols/gree/gree-vrf-can-profile.json" unresolved
 expect_fail "unresolved map row" "$unresolved/protocols/gree" "unresolved map row"
+
+wrong_map_width="$work/wrong-map-width"
+copy_gree "$wrong_map_width"
+mutate_json "$wrong_map_width/protocols/gree/gree-vrf-can-profile.json" wrong-map-width
+expect_fail "wrong map source width" "$wrong_map_width/protocols/gree" "unresolved map row 0x101b"
+
+changed_label_only_count="$work/changed-label-only-count"
+copy_gree "$changed_label_only_count"
+mutate_json "$changed_label_only_count/protocols/gree/gree-vrf-can-profile.json" changed-label-only-count
+expect_fail "changed label-only count" "$changed_label_only_count/protocols/gree" "register dictionary label-only counts changed"
+
+missing_label_only="$work/missing-label-only"
+copy_gree "$missing_label_only"
+mutate_json "$missing_label_only/protocols/gree/dictionary/settings.json" missing-label-only
+expect_fail "missing label-only entry" "$missing_label_only/protocols/gree" "per-slice counts changed"
 
 for mode in electrical-true live-true writes-safe-true writes-enabled-false; do
   fixture="$work/can-$mode"
