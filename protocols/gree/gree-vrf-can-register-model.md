@@ -91,6 +91,15 @@ it is the unit minus 7 for outdoor modules and the unit minus 31 for the
 indoor side, so unit `0x08` and unit `0x20` both display as 1. Unit values in
 examples are examples, not a numbering rule.
 
+### Public Frame Comparison
+
+The idle sample from the public
+[Gree GMV ESP32 project](https://github.com/jbasila/gree-gmv-esp32/tree/fd05ca402164f75e2d5181b3e07b0fb28e24e563)
+contains 29-bit frame identifiers with the `0xf7` and `0xe7` class values and
+`0x7f` in bits 20 through 14. Both classes occur with payloads from two to
+eight bytes. The sample establishes those frame shapes. The register meanings,
+scaling and units remain outside this comparison.
+
 ## Register Coordinates and Frame Rules
 
 A frame of the data or addressed data family carries:
