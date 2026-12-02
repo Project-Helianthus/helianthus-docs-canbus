@@ -2022,9 +2022,8 @@ def check_command_conflicts(command_map: dict[str, object], settings: dict[str, 
             fail(f"CAN command row {row['id']} conflict note is empty")
 
 
-def check_device_classes(document: dict[str, object], profile: dict[str, object]) -> None:
+def device_class_index(classes: dict[str, object]) -> dict[str, str]:
     expected_counts = {"outdoor_unit": 36, "indoor_unit": 57, "hot_water_unit": 2, "water_tank": 1}
-    classes = document["classes"]
     if set(classes) != set(expected_counts):
         fail("device-class names changed")
     by_identifier = {}
@@ -2038,6 +2037,11 @@ def check_device_classes(document: dict[str, object], profile: dict[str, object]
             if identifier in by_identifier:
                 fail(f"duplicate device-class identifier {identifier}")
             by_identifier[identifier] = name
+    return by_identifier
+
+
+def check_device_classes(document: dict[str, object], profile: dict[str, object]) -> None:
+    by_identifier = device_class_index(document["classes"])
     for row in document["identifiers_without_class"]:
         if row["identifier"] in by_identifier:
             fail(f"unclassified identifier {row['identifier']} appears in a device-class")
