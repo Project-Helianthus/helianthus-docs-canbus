@@ -21,6 +21,16 @@ copy_fixture() {
   test ! -e "$fixture/.git"
 }
 
+typed_point_fixture="$tmp_dir/gree-typed-point-method"
+copy_fixture "$typed_point_fixture"
+perl -0pi -e 's/can\.v1\.read/can.v1.get/g' "$typed_point_fixture/protocols/gree/gree-vrf-can-typed-point-mcp-v1.md"
+assert_rejected "$typed_point_fixture"
+
+receive_provider_fixture="$tmp_dir/gree-receive-provider-method"
+copy_fixture "$receive_provider_fixture"
+perl -0pi -e 's/can\.v1\.read/can.v1.get/g' "$receive_provider_fixture/protocols/gree/gree-vrf-receive-provider.md"
+assert_rejected "$receive_provider_fixture"
+
 capture_fixture="$tmp_dir/capture"
 copy_fixture "$capture_fixture"
 perl -0pi -e 's/(# Gree VRF CAN Bus Contract)/$1\n\nCaptured frames from a laboratory unit./' "$capture_fixture/protocols/gree/vrf-canbus.md"
