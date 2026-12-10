@@ -629,6 +629,7 @@ EXPECTED_FILES = (
     "gree-vrf-can-profile.json",
     "gree-vrf-can-register-model.md",
     "gree-vrf-can-register-model-vectors.json",
+    "gree-vrf-can-typed-point-mcp-v1.md",
     "gree-vrf-receive-provider.md",
     "gree-vrf-can-value-types.json",
     "gree-vrf-command-map.json",
