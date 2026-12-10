@@ -38,6 +38,7 @@ required=(
   'protocols/gree/gree-vrf-can-device-classes.json'
   'protocols/gree/gree-vrf-can-presentation-converters.md'
   'protocols/gree/gree-vrf-can-presentation-converters.json'
+  'protocols/gree/gree-vrf-can-typed-point-mcp-v1.md'
   'protocols/growatt/low-voltage-bms-can-v104.md'
   'protocols/growatt/low-voltage-bms-can-v108.md'
   'protocols/growatt/growatt-low-voltage-bms-can-v104-qualification-card-v1.md'
@@ -372,7 +373,13 @@ for heading in 'Status and Relationship' 'Rounding' 'Converters' 'Saturation Tab
   grep -Fqx "## $heading" "$converters"
 done
 grep -Fq 'A decoder never applies a converter' "$converters"
-python3 scripts/check_markdown_links.py protocols/gree/README.md "$register_model" "$dictionary_index" "$device_classes" "$converters" protocols/gree/vrf-canbus.md protocols/gree/gree-vrf-command-map.md protocols/gree/gree-vrf-can-command-contract.md
+typed_point='protocols/gree/gree-vrf-can-typed-point-mcp-v1.md'
+for heading in 'Scope and Safety' 'Managed Namespace' 'Point Evidence' 'Missing and Ambiguous Values' 'Bounds and Ordering' 'Synthetic Example'; do
+  grep -Fqx "## $heading" "$typed_point"
+done
+grep -Fq 'This is a read-only contract for native observations from retained register' "$typed_point"
+grep -Fq 'defines no write, probe or request operation.' "$typed_point"
+python3 scripts/check_markdown_links.py protocols/gree/README.md "$register_model" "$dictionary_index" "$device_classes" "$converters" "$typed_point" protocols/gree/vrf-canbus.md protocols/gree/gree-vrf-command-map.md protocols/gree/gree-vrf-can-command-contract.md
 qualification_card='protocols/gree/gree-vrf-can-qualification-card-v1.md'
 for heading in 'Scope' 'Preconditions' 'Sanitized Replay Input' 'Expected Native Result' 'Required Negative Controls' 'Qualification Status and Handoff'; do
   grep -Fqx "## $heading" "$qualification_card"
