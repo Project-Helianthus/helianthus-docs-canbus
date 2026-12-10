@@ -30,6 +30,10 @@ point evidence on the existing member. Presentation results add the
 [Managed driver code](https://github.com/Project-Helianthus/helianthus-canbusreg/blob/b43b6ab6ec8d77e509b6f4ece1f5ca48aa408633/driver/can_factory_gree.go)
 and [offline namespace replay](https://github.com/Project-Helianthus/helianthus-canbusreg/blob/b43b6ab6ec8d77e509b6f4ece1f5ca48aa408633/driver/can_factory_gree_member_test.go) cover this contract.
 
+The [typed-point MCP contract](gree-vrf-can-typed-point-mcp-v1.md#managed-namespace)
+defines `can.v1.read` over these same members, including the candidate
+record fields, ordering and result limit.
+
 ## Offline evidence
 
 The [registry provider at the reviewed revision](https://github.com/Project-Helianthus/helianthus-canbusreg/blob/804ee8a6e76f3f938aadd7f385dd02b645515458/gree_vrf_provider.go)

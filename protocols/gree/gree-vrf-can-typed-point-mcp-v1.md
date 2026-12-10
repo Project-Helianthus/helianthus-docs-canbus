@@ -11,19 +11,37 @@ the specialised state-cell projection.
 
 ## Managed Namespace
 
-Read points through the existing generic native namespace of the managed CAN
-driver. The [managed point member contract](gree-vrf-receive-provider.md#managed-driver-native-point-members)
+The candidate MCP method is `can.v1.read`. It reads points through the
+existing generic native namespace of the managed CAN driver. The
+[managed point member contract](gree-vrf-receive-provider.md#managed-driver-native-point-members)
 defines the interface instance scope and the member name
 `point.<family>.<unit>.<type>.<coordinate>.<kind>`. The family is `data` or
 `addressed_data`. The two families remain distinct even at equal unit, type
 and coordinate. Device-class resolution updates evidence on the same member.
 
-The [parameter dictionary](gree-vrf-can-dictionary.md#names) supplies
-noncanonical label text. A semantic resource identity and any canonical
-snake_case name require an explicit mapping owned by the consuming semantic
-contract. The thermal mapping must establish its own correspondence from a
-native member to a semantic resource. Native member names remain
-coordinate-based for every point.
+### Thermal mapping point names
+
+The following snake_case names identify the points selected by the
+[thermal placement table](gree-vrf-can-dictionary.md#thermal-placement)
+under the [CAN naming contract](https://github.com/Project-Helianthus/helianthus-docs-canbus/blob/main/architecture/naming-contract.md).
+The managed read still uses the local member key. The consuming semantic
+contract assigns semantic resources and their relationships.
+
+| Point name | Dictionary location | Member type | Member coordinate | Member kind |
+| --- | --- | --- | --- | --- |
+| `terminal_unit_mode` | `21:51` | `21` | `0051` | `byte` |
+| `system_fault_with_shutdown` | `1e:0a` bit 1 | `1e` | `0051` | `bit` |
+| `system_fault_without_shutdown` | `1e:0a` bit 2 | `1e` | `0052` | `bit` |
+| `system_fault_unrecoverable` | `1d:0e` bit 3 | `1d` | `0073` | `bit` |
+| `system_fault_recoverable` | `1d:0e` bit 4 | `1d` | `0074` | `bit` |
+| `system_compressors_running` | `1f:0a` bit 1 | `1f` | `0051` | `bit` |
+| `indoor_air_temperature` | `20:00` | `20` | `0000` | `byte` |
+| `temperature_setpoint` | `73:00` | `73` | `0000` | `byte` |
+
+Unlisted points are addressed by type and coordinate within the same
+interface, family, unit and kind scope. Their dictionary label, when present,
+is noncanonical text. An unlisted coordinate without a typed dictionary
+entry acquires no typed member from this rule.
 
 ## Point Evidence
 
@@ -59,15 +77,27 @@ defines the `canbusreg.native.point` body.
 | `conflict` | Dictionary annotation | Dictionary conflict text, omitted when empty. |
 | `validity` | Observation status | First applicable value: `absent` for a point marked not present, `conflict`, `label_only`, `invalid` for an unavailable decode or zero denominator, otherwise `good`. A fenced read returns `stale` in place of any of these except `absent`. |
 
-The dictionary supplies the native label and value type. The receive
-provider resolves class from a complete identifier at `10:04` and tracks
-the image's receive generation. The identifier and resolved class describe
-the native unit. The generation records the receive context. The dictionary
-label and value type describe the native coordinate and its decoding. A
-candidate enriched view can carry this additional evidence. The managed body
-has no device identifier, dictionary label, value type, or receive-generation
-field. Semantic resource identity requires the consuming mapping even when
-all this evidence is available.
+Each candidate read record contains the managed `body` above and these
+record fields. A `null` field denotes unavailable evidence.
+
+| JSON field | Representation |
+| --- | --- |
+| `interface_instance` | Interface instance string from the managed namespace. |
+| `member` | Local managed point member name. |
+| `device_identifier` | Complete native identifier at `10:04`, as a string with `0x` followed by four lowercase hexadecimal digits, or `null`. |
+| `native_label` | Exact dictionary label of this member as a string, or `null` when no label is defined. For a bit use the selected bit's label. |
+| `value_type` | Exact dictionary `value_type` as a string, or `null` if unavailable. A bit member uses the dictionary type `bits`. Preserve the type for entries with no decode rule. |
+| `receive_generation` | Generation that supplied the point observation as a decimal integer string, or `null` if unavailable. |
+
+The identifier and `body.device_class` describe the native unit. Resolve
+them from complete identity evidence scoped to the same interface, family,
+unit and generation. Preserve an observed but unclassified identifier with
+class `unknown`. Where identity evidence is incomplete or unavailable, use
+`null` for the identifier and `unknown` for class. A late identity
+observation in the same generation can enrich an existing member without
+moving it. The receive generation and receipt stay with the retained point
+observation across partial updates and fenced reads. These fields establish
+neither an equipment identity nor a semantic resource.
 
 ## Missing and Ambiguous Values
 
@@ -101,13 +131,24 @@ identity has two families, unit and type each in `0x00..0x7f`, and three
 kinds. An exact interface and member key selects zero or one body. The
 receive provider bounds retained images per interface.
 
-For a candidate record set, use ascending interface instance and local
-member name in lexical order. The fixed-width hexadecimal segments put
-unit, type and coordinate in numeric order within each preceding segment.
-The driver sorts previously stored local names when binding them and
-binds newly observed points as they arrive. Registry enumeration order,
-result limits and truncation remain properties of the generic read surface.
-This contract defines no separate list operation.
+The method accepts optional exact `interface_instance` and `member` filters.
+A `member` filter requires `interface_instance`. An optional integer `limit`
+defaults to 256 and accepts values from 1 through 256 inclusive. Invalid
+filter combinations and limits are argument errors.
+
+Select the matching registered point members, then sort by ascending
+interface instance and local member name in bytewise lexical order. The
+fixed-width hexadecimal segments put unit, type and coordinate in numeric
+order within each preceding segment. Apply the limit after sorting,
+independently of binding or publication order.
+
+The result contains `records` and a boolean `truncated`. Return at most
+`limit` whole records and set `truncated` to true exactly when additional
+matching records were omitted. An empty selection returns an empty array
+with `truncated: false`. An exact lookup of an unregistered member keeps
+the managed missing-member error. Each record preserves its complete
+available native value, following the [opaque-cell evidence boundary](vrf-canbus.md#bounded-opaque-cell-projection).
+A record limit never trims raw bytes or replaces evidence with a summary.
 
 ## Synthetic Example
 
@@ -119,26 +160,32 @@ frame starts at `0x14`. The vector retains the value at `0x13` from the
 first frame and reads `0x14` from the second. The addressed-data
 member for the first bit is `point.addressed_data.20.1f.0013.bit`.
 
-This single-record set wraps a managed member body with its synthetic
-interface instance and local name. The wrapper illustrates the candidate
-ordering context. The body shows the dictionary observation for
-`IndoorEnvTemp` with a synthetic one-millisecond receipt.
+This result contains one synthetic `IndoorEnvTemp` record with a
+one-millisecond receipt and a generation whose device identifier is
+unavailable.
 
 ```json
-[
-  {
-    "interface_instance": "example",
-    "member": "point.data.20.20.0000.byte",
-    "body": {
-      "device_class": "indoor",
-      "raw": [122],
-      "value": "22",
-      "unit": "℃",
-      "enumeration": "",
-      "received_at": "1000000",
-      "label_only": false,
-      "validity": "good"
+{
+  "records": [
+    {
+      "interface_instance": "example",
+      "member": "point.data.20.20.0000.byte",
+      "device_identifier": null,
+      "native_label": "IndoorEnvTemp",
+      "value_type": "uint8Minus100",
+      "receive_generation": "1",
+      "body": {
+        "device_class": "unknown",
+        "raw": [122],
+        "value": "22",
+        "unit": "℃",
+        "enumeration": "",
+        "received_at": "1000000",
+        "label_only": false,
+        "validity": "good"
+      }
     }
-  }
-]
+  ],
+  "truncated": false
+}
 ```

@@ -374,12 +374,15 @@ for heading in 'Status and Relationship' 'Rounding' 'Converters' 'Saturation Tab
 done
 grep -Fq 'A decoder never applies a converter' "$converters"
 typed_point='protocols/gree/gree-vrf-can-typed-point-mcp-v1.md'
+receive_provider='protocols/gree/gree-vrf-receive-provider.md'
 for heading in 'Scope and Safety' 'Managed Namespace' 'Point Evidence' 'Missing and Ambiguous Values' 'Bounds and Ordering' 'Synthetic Example'; do
   grep -Fqx "## $heading" "$typed_point"
 done
 grep -Fq 'This is a read-only contract for native observations from retained register' "$typed_point"
 grep -Fq 'defines no write, probe or request operation.' "$typed_point"
-python3 scripts/check_markdown_links.py protocols/gree/README.md "$register_model" "$dictionary_index" "$device_classes" "$converters" "$typed_point" protocols/gree/vrf-canbus.md protocols/gree/gree-vrf-command-map.md protocols/gree/gree-vrf-can-command-contract.md
+grep -Fq 'The candidate MCP method is `can.v1.read`.' "$typed_point"
+grep -Fq 'defines `can.v1.read` over these same members' "$receive_provider"
+python3 scripts/check_markdown_links.py protocols/gree/README.md "$register_model" "$dictionary_index" "$device_classes" "$converters" "$typed_point" "$receive_provider" protocols/gree/vrf-canbus.md protocols/gree/gree-vrf-command-map.md protocols/gree/gree-vrf-can-command-contract.md
 qualification_card='protocols/gree/gree-vrf-can-qualification-card-v1.md'
 for heading in 'Scope' 'Preconditions' 'Sanitized Replay Input' 'Expected Native Result' 'Required Negative Controls' 'Qualification Status and Handoff'; do
   grep -Fqx "## $heading" "$qualification_card"
