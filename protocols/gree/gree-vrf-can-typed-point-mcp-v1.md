@@ -19,37 +19,55 @@ defines the interface instance scope and the member name
 and coordinate. Device-class resolution updates evidence on the same member.
 
 The [parameter dictionary](gree-vrf-can-dictionary.md#names) supplies
-noncanonical label text. The consuming semantic mapping owns any promoted
-snake_case names, including those for the thermal mapping. Native member
-names remain coordinate-based for every point.
+noncanonical label text. A semantic resource identity and any canonical
+snake_case name require an explicit mapping owned by the consuming semantic
+contract. The thermal mapping must establish its own correspondence from a
+native member to a semantic resource. Native member names remain
+coordinate-based for every point.
 
 ## Point Evidence
 
-The interface instance and local member name supply identity outside the
-body. The unit in the name is the native register address. A bit member
-uses the bit coordinate, with bit index `coordinate % 8` inside the byte.
-A container uses its byte index.
+The interface instance, family, unit, type, coordinate and kind form the
+native member key outside the body. The unit in the name is the native
+register address. Addressed data uses a destination address. For data, the
+address identifies where the register is kept and the sender remains
+unresolved. A byte member uses a byte coordinate and a container uses its
+dictionary byte index. A bit member uses the absolute register bit
+coordinate `C`.
+
+The [register model](gree-vrf-can-register-model.md#register-coordinates-and-frame-rules)
+locates bit `C` in dictionary container `C / 8` (integer division), at
+dictionary bit `C % 8`. In a covering frame starting at `S`, its offset
+is `C - S`. The value byte is `(C - S) / 8` using integer division, counted
+from the first byte after the start coordinate. The bit in that value byte
+is `(C - S) % 8`, least significant bit first. The dictionary position
+follows the register coordinate. The payload position follows the frame
+start.
 
 The [managed driver source](https://github.com/Project-Helianthus/helianthus-canbusreg/blob/main/driver/can_factory_namespace.go)
 defines the `canbusreg.native.point` body.
 
-| JSON field | Representation |
-| --- | --- |
-| `device_class` | Always a string: `outdoor`, `indoor`, `hot_water`, `water_tank`, or `unknown`. |
-| `raw` | Always an array of byte integers supplied by the point, possibly empty. The register model represents a bit read as `00` or `01`. |
-| `value` | Optional decoded number as a string, either a decimal integer or a `numerator/denominator` ratio. |
-| `unit` | Dictionary unit string, omitted when empty. Presentation conversion uses a separate member. |
-| `enumeration` | Always a string. Empty when there is no label. |
-| `received_at` | Receipt time as a decimal string in monotonic nanoseconds, omitted when zero. |
-| `label_only` | Always a boolean carrying the dictionary marker. |
-| `conflict` | Dictionary conflict text, omitted when empty. |
-| `validity` | First applicable value: `absent` for a point marked not present, `conflict`, `label_only`, `invalid` for an unavailable decode or zero denominator, otherwise `good`. A fenced read returns `stale` in place of any of these except `absent`. |
+| JSON field | Evidence | Representation |
+| --- | --- | --- |
+| `device_class` | Native device identity evidence | Always a string: `outdoor`, `indoor`, `hot_water`, `water_tank`, or `unknown`. |
+| `raw` | Native observation | Always an array of byte integers supplied by the point, possibly empty. The register model represents a bit read as `00` or `01`. |
+| `value` | Decoded native value | Optional decoded number as a string, either a decimal integer or a `numerator/denominator` ratio. |
+| `unit` | Dictionary annotation | Dictionary unit string, omitted when empty. Presentation conversion uses a separate member. |
+| `enumeration` | Dictionary annotation | Always a string. Empty when there is no label. |
+| `received_at` | Receipt metadata | Receipt time as a decimal string in monotonic nanoseconds, omitted when zero. |
+| `label_only` | Dictionary annotation | Always a boolean carrying the dictionary marker. |
+| `conflict` | Dictionary annotation | Dictionary conflict text, omitted when empty. |
+| `validity` | Observation status | First applicable value: `absent` for a point marked not present, `conflict`, `label_only`, `invalid` for an unavailable decode or zero denominator, otherwise `good`. A fenced read returns `stale` in place of any of these except `absent`. |
 
 The dictionary supplies the native label and value type. The receive
 provider resolves class from a complete identifier at `10:04` and tracks
-the image's receive generation. A candidate enriched view can carry this
-additional evidence. The managed body has no device identifier, dictionary
-label, value type, or receive-generation field.
+the image's receive generation. The identifier and resolved class describe
+the native unit. The generation records the receive context. The dictionary
+label and value type describe the native coordinate and its decoding. A
+candidate enriched view can carry this additional evidence. The managed body
+has no device identifier, dictionary label, value type, or receive-generation
+field. Semantic resource identity requires the consuming mapping even when
+all this evidence is available.
 
 ## Missing and Ambiguous Values
 
@@ -92,6 +110,14 @@ result limits and truncation remain properties of the generic read surface.
 This contract defines no separate list operation.
 
 ## Synthetic Example
+
+The unaligned [register vector](gree-vrf-can-register-model-vectors.json)
+starts with frame bytes `13 01 80`. For `C = S = 0x13`, the dictionary
+position is container `0x02`, bit 3. The frame offset is zero, so the read
+uses bit 0 of the first value byte `0x01` and returns raw `01`. The next
+frame starts at `0x14`. The vector retains the value at `0x13` from the
+first frame and reads `0x14` from the second. The addressed-data
+member for the first bit is `point.addressed_data.20.1f.0013.bit`.
 
 This single-record set wraps a managed member body with its synthetic
 interface instance and local name. The wrapper illustrates the candidate
