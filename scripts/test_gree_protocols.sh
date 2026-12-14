@@ -34,11 +34,11 @@ expect_fail() {
 mutate_json() {
   local path=$1
   local mode=$2
-  python3 - "$path" "$mode" <<'PY'
+  python3 - "$path" "$mode" "${3-}" <<'PY'
 import json
 import sys
 
-path, mode = sys.argv[1], sys.argv[2]
+path, mode, refrigerant = sys.argv[1:]
 value = json.load(open(path, encoding="utf-8"))
 if mode == "split-register":
     value[1]["reads"][0].update(raw="3412", receipt=2)
@@ -98,11 +98,62 @@ elif mode == "profile-b-true":
     value["write_policy"]["profile_b_mapping"] = True
 elif mode == "profile-b-removed":
     del value["write_policy"]["profile_b_mapping"]
+elif mode == "extra-table-value":
+    value["tables"][refrigerant]["values"].append("1")
+elif mode == "wrong-table-length":
+    value["tables"][refrigerant]["entries"] -= 1
+elif mode == "wrong-first-index":
+    value["tables"][refrigerant]["first_index"] += 1
+elif mode == "wrong-last-index":
+    value["tables"][refrigerant]["last_index"] -= 1
+elif mode == "stale-vector-index":
+    vectors = next(converter["vectors"] for converter in value["converters"] if converter["name"] == "CeVskPa")
+    vector = next(vector for vector in vectors if vector["refrigerant"] == refrigerant and vector["index"] == 0)
+    vector["x"] = {"R410A": "71", "R22": "70"}[refrigerant]
+elif mode == "pressure-outside-table":
+    vectors = next(converter["vectors"] for converter in value["converters"] if converter["name"] == "CeVskPa")
+    vector = next(vector for vector in vectors if vector["refrigerant"] == refrigerant and vector["pressure_kpa"] is None)
+    vector["pressure_kpa"] = "1"
+elif mode == "fractional-and-below-range":
+    vectors = next(converter["vectors"] for converter in value["converters"] if converter["name"] == "CeVskPa")
+    for name, zero_index, zero_pressure, below_range in (
+        ("R410A", 70, "804", "-71"),
+        ("R22", 56, "497.59", "-57"),
+    ):
+        for x in ("-0.9", "0.9"):
+            vectors.append(dict(refrigerant=name, x=x, index=zero_index, pressure_kpa=zero_pressure))
+        vectors.append(dict(refrigerant=name, x=below_range, index=-1, pressure_kpa=None))
 else:
     raise SystemExit(f"unknown mutation {mode}")
 open(path, "w", encoding="utf-8").write(json.dumps(value, indent=2, ensure_ascii=True) + "\n")
 PY
 }
+
+converter_file=gree-vrf-can-presentation-converters.json
+for refrigerant in R410A R22; do
+  for mode in extra-table-value wrong-table-length wrong-first-index wrong-last-index; do
+    fixture="$work/$refrigerant-$mode"
+    copy_gree "$fixture"
+    mutate_json "$fixture/protocols/gree/$converter_file" "$mode" "$refrigerant"
+    expect_fail "$refrigerant $mode" "$fixture/protocols/gree" "CeVskPa $refrigerant table length or index range changed"
+  done
+
+  fixture="$work/$refrigerant-stale-vector-index"
+  copy_gree "$fixture"
+  mutate_json "$fixture/protocols/gree/$converter_file" stale-vector-index "$refrigerant"
+  expect_fail "$refrigerant stale vector index" "$fixture/protocols/gree" "CeVskPa $refrigerant vector index"
+
+  fixture="$work/$refrigerant-pressure-outside-table"
+  copy_gree "$fixture"
+  mutate_json "$fixture/protocols/gree/$converter_file" pressure-outside-table "$refrigerant"
+  expect_fail "$refrigerant pressure outside table" "$fixture/protocols/gree" "table value changed"
+done
+
+fractional="$work/fractional-and-below-range"
+copy_gree "$fractional"
+mutate_json "$fractional/protocols/gree/$converter_file" fractional-and-below-range
+python3 scripts/validate_gree_protocols.py --root "$fractional/protocols/gree"
+echo "saturation table mutation checks passed"
 
 checksum="$work/checksum"
 copy_gree "$checksum"

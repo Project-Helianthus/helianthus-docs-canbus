@@ -1521,6 +1521,7 @@ SLICE_COUNTS = {
     "remaining": {"positions": 135, "named_values": 112, "bit_containers": 23, "named_bits": 127, "label_only": 16},
 }
 GATE_TYPES = {0x10, 0x11, 0x52, 0x58}
+SATURATION_TABLES = {"R410A": (70, 142), "R22": (56, 127)}
 FLAGGED_R410A = {60: "557", 69: "799", 80: "1096", 110: "2439", 141: "4893"}
 
 
@@ -1703,14 +1704,18 @@ def converter_inverse(name: str, state: str, display: Decimal) -> Decimal:
 def check_saturation_vector(converters: dict[str, object], converter: dict[str, object], vector: dict[str, object]) -> None:
     native = Decimal(vector["x"])
     native_unit = converter["native_unit"]
-    table = converters["tables"][vector["refrigerant"]]
-    index = vector["index"]
+    refrigerant = vector["refrigerant"]
+    table = converters["tables"][refrigerant]
+    offset, _ = SATURATION_TABLES[refrigerant]
+    index = int(trunc_toward_zero(native)) + offset
+    if vector["index"] != index:
+        fail(f"CeVskPa {refrigerant} vector index {vector['index']} does not match x={native} (expected {index})")
     if not 0 <= index < table["entries"]:
         pressure = None
     else:
         pressure = table["values"][index]
     if pressure != vector["pressure_kpa"]:
-        fail(f"CeVskPa {vector['refrigerant']} index {index}: table value changed")
+        fail(f"CeVskPa {refrigerant} index {index}: table value changed")
     if native != Decimal(vector["x"]) or converter["native_unit"] != native_unit:
         fail("CeVskPa changed the native value")
 
@@ -1750,6 +1755,15 @@ def check_flagged_refrigerant(root: Path, converters: dict[str, object]) -> None
 
 
 def check_converters(root: Path, converters: dict[str, object]) -> None:
+    for refrigerant, (_, entries) in SATURATION_TABLES.items():
+        table = converters["tables"][refrigerant]
+        if (
+            table["entries"],
+            len(table["values"]),
+            table["first_index"],
+            table["last_index"],
+        ) != (entries, entries, 0, entries - 1):
+            fail(f"CeVskPa {refrigerant} table length or index range changed")
     for converter in converters["converters"]:
         for vector in converter["vectors"]:
             if converter["name"] == "CeVskPa":
