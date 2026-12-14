@@ -157,20 +157,38 @@ Each conflict is kept in the entry and resolved by neither side:
 ## Names
 
 No Helianthus name is assigned by this dictionary. A point is addressed by
-type and coordinate and carries its native label as noncanonical text. A
-snake_case name under the naming contract is assigned only when a point is
-promoted to another surface.
+type and coordinate and carries its native label as noncanonical text. The
+[typed-point read contract](gree-vrf-can-typed-point-mcp-v1.md#thermal-mapping-point-names)
+assigns snake_case names to selected native observations.
 
 ## Thermal placement
 
-The typed-point read boundary in the driver's MCP namespace is outside this
-page. A documented value has no SemReg element in this repository; that
-element is assigned by the consuming rows.
+The [Gree VRF CAN thermal correspondence](https://github.com/Project-Helianthus/helianthus-docs-semantic/blob/main/api/v1/mappings/gree-vrf-can-thermal-v1.md#correspondences)
+defines the partial read-only mapping for `20:00`, `73:00`, `20:09`,
+`20:18` and `31:85`. The other rows below record native names outside that
+partial mapping. The consuming semantic contract owns semantic identities
+and relationships.
 
-| Point | Dictionary entry | Value type | Native unit |
-| --- | --- | --- | --- |
-| terminal-unit mode | `21:51` | `uint8` | none; the value is an enumeration |
-| fault | `1e:0a` bit 1, `1e:0a` bit 2, `1d:0e` bit 3, `1d:0e` bit 4 | `bits` | none; each bit is a boolean |
-| operation | `1f:0a` bit 1 | `bits` | none; the bit is a boolean |
-| air temperature | `20:00` | `uint8Minus100` | `℃` |
-| setpoint | `73:00` | `uint16Devide10` | `℃` |
+| Point name | Dictionary entry | Value type | Width | Native unit |
+| --- | --- | --- | --- | --- |
+| `indoor_air_temperature` | `20:00` | `uint8Minus100` | 1 byte | `℃` |
+| `temperature_setpoint` | `73:00` | `uint16Devide10` | 2 bytes | `℃` |
+| `relative_humidity` | `20:09` | `uint8Minus100` | 1 byte | `%` |
+| `wired_remote_humidity` | `20:18` | `uint8Minus100` | 1 byte | `%` |
+| `module_running_capacity` | `31:85` | `uint16` | 2 bytes | `‰` |
+| `whole_unit_mode` | `21:51` | `uint8` | 1 byte | none (enumeration) |
+| `system_fault_with_shutdown` | `1e:0a` bit 1 | `bits` | 1 bit | none (boolean) |
+| `system_fault_without_shutdown` | `1e:0a` bit 2 | `bits` | 1 bit | none (boolean) |
+| `system_fault_unrecoverable` | `1d:0e` bit 3 | `bits` | 1 bit | none (boolean) |
+| `system_fault_recoverable` | `1d:0e` bit 4 | `bits` | 1 bit | none (boolean) |
+| `system_compressors_running` | `1f:0a` bit 1 | `bits` | 1 bit | none (boolean) |
+
+`DevGroupMode` at `21:51` is the whole-unit operating mode. `IDUMode` at
+`21:00` is the indoor unit's effective operating mode and has its own
+enumeration.
+
+`31:85` reports the running capacity of the reporting module in per mille.
+`31:87` reports that module's target capacity. The reference capacity for
+`31:85`, its relation to rated capacity and any conversion to thermal power
+are unknown. The system compressor indication has its own bit at `1f:0a`
+bit 1.
