@@ -123,6 +123,52 @@ elif mode == "fractional-and-below-range":
         for x in ("-0.9", "0.9"):
             vectors.append(dict(refrigerant=name, x=x, index=zero_index, pressure_kpa=zero_pressure))
         vectors.append(dict(refrigerant=name, x=below_range, index=-1, pressure_kpa=None))
+elif mode == "ref-missing-profile":
+    value["reference_sets"]["sets"][0]["profile_ids"].pop()
+elif mode == "ref-pseudo-entry":
+    value["reference_sets"]["sets"][0]["profile_ids"].append("0x6093")
+elif mode == "ref-duplicate-coordinate":
+    coordinates = value["reference_sets"]["sets"][0]["coordinates"]
+    coordinates["0x10"] = coordinates["0x10"].split(" ")[0] + " " + coordinates["0x10"]
+elif mode == "ref-omitted-reference":
+    coordinates = value["reference_sets"]["sets"][0]["coordinates"]
+    coordinates["0x10"] = " ".join(coordinates["0x10"].split(" ")[:-1])
+elif mode == "ref-displaced-reference":
+    coordinates = value["reference_sets"]["sets"][0]["coordinates"]
+    items = coordinates["0x10"].split(" ")
+    items[-1] = "ff"
+    coordinates["0x10"] = " ".join(items)
+elif mode == "ref-displaced-between-sets":
+    first, second = value["reference_sets"]["sets"][0]["coordinates"], value["reference_sets"]["sets"][1]["coordinates"]
+    type_name, moved = next(
+        (name, item)
+        for name, text in first.items()
+        if name in second
+        for item in text.split(" ")
+        if item not in second[name].split(" ")
+    )
+    items = first[type_name].split(" ")
+    items.remove(moved)
+    first[type_name] = " ".join(items)
+    second[type_name] = " ".join(sorted(second.get(type_name, "").split() + [moved]))
+elif mode == "ref-unresolved-as-match":
+    reconciliation = value["reference_reconciliation"]
+    reconciliation["resolution"]["unresolved"]["coordinates"] -= 1
+    reconciliation["resolution"]["unresolved"]["profile_coordinate_pairs"] -= 2
+    reconciliation["resolution"]["value_start"]["coordinates"] += 1
+    reconciliation["resolution"]["value_start"]["profile_coordinate_pairs"] += 2
+    reconciliation["unresolved"] = [row for row in reconciliation["unresolved"] if row["coordinate"] != "11:09"]
+elif mode == "ref-unresolved-hidden":
+    reconciliation = value["reference_reconciliation"]
+    reconciliation["unresolved"] = [row for row in reconciliation["unresolved"] if row["coordinate"] != "73:44"]
+elif mode == "ref-unresolved-profiles":
+    value["reference_reconciliation"]["unresolved"][0]["profile_ids"].pop()
+elif mode == "ref-unnamed-hidden":
+    value["reference_reconciliation"]["unnamed_bit_in_container"].pop()
+elif mode == "ref-total-changed":
+    value["reference_reconciliation"]["distinct_coordinates"] -= 1
+elif mode == "ref-reconciliation-removed":
+    del value["reference_reconciliation"]
 else:
     raise SystemExit(f"unknown mutation {mode}")
 open(path, "w", encoding="utf-8").write(json.dumps(value, indent=2, ensure_ascii=True) + "\n")
@@ -170,6 +216,34 @@ for mode in duplicate-class incorrect-selector-class; do
   mutate_json "$work/$mode/protocols/gree/gree-vrf-can-device-classes.json" "$mode"
   expect_fail "$mode" "$work/$mode/protocols/gree" "device-class"
 done
+
+expect_reference_fail() {
+  local mode=$1
+  local needle=$2
+  local fixture="$work/$mode"
+  copy_gree "$fixture"
+  mutate_json "$fixture/protocols/gree/gree-vrf-can-device-classes.json" "$mode"
+  expect_fail "$mode" "$fixture/protocols/gree" "$needle"
+}
+
+python3 scripts/validate_gree_protocols.py >"$work/reference-out.txt"
+reference_line="device-class reference sets: 30 selections, 96 profiles, 868 coordinates, 23669 profile-coordinate pairs; 8 unresolved coordinates on 5 profiles"
+if ! grep -F -q "$reference_line" "$work/reference-out.txt"; then
+  echo "expected validator output: $reference_line" >&2
+  exit 1
+fi
+expect_reference_fail ref-missing-profile "device-class reference sets: profile membership"
+expect_reference_fail ref-pseudo-entry "device-class reference sets: profile membership"
+expect_reference_fail ref-duplicate-coordinate "duplicated coordinate"
+expect_reference_fail ref-omitted-reference "coordinate count changed"
+expect_reference_fail ref-displaced-reference "does not match the dictionary"
+expect_reference_fail ref-displaced-between-sets "coordinate count changed"
+expect_reference_fail ref-unresolved-as-match "reconciliation totals changed"
+expect_reference_fail ref-unresolved-hidden "reconciliation totals changed"
+expect_reference_fail ref-unresolved-profiles "reconciliation totals changed"
+expect_reference_fail ref-unnamed-hidden "reconciliation totals changed"
+expect_reference_fail ref-total-changed "reconciliation totals changed"
+expect_reference_fail ref-reconciliation-removed "device-class reference reconciliation is missing"
 
 unknown="$work/unknown-type"
 copy_gree "$unknown"
