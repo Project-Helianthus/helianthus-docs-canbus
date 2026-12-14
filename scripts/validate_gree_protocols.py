@@ -2069,12 +2069,189 @@ def check_device_classes(document: dict[str, object], profile: dict[str, object]
             fail(f"device-class M115 selector {identifier} disagrees with the class table")
 
 
+REFERENCE_CLASS_ORDER = ("outdoor_unit", "indoor_unit", "hot_water_unit", "water_tank")
+REFERENCE_KINDS = ("value_start", "named_bit", "label_only", "unnamed_bit_in_container", "unresolved")
+REFERENCE_RESOLUTION = {
+    "value_start": {"coordinates": 384, "profile_coordinate_pairs": 11306},
+    "named_bit": {"coordinates": 470, "profile_coordinate_pairs": 12335},
+    "label_only": {"coordinates": 3, "profile_coordinate_pairs": 5},
+    "unnamed_bit_in_container": {"coordinates": 3, "profile_coordinate_pairs": 9},
+    "unresolved": {"coordinates": 8, "profile_coordinate_pairs": 14},
+}
+REFERENCE_UNRESOLVED = ["11:09", "1e:3a", "1e:3b", "1e:3c", "21:39", "31:aa", "40:14", "73:44"]
+REFERENCE_UNNAMED = ["3d:0d", "3d:0e", "3d:0f"]
+REFERENCE_LABEL_ONLY = ["3d:10", "40:12", "40:13"]
+REFERENCE_UNRESOLVED_PROFILES = ["0x6038", "0x606a", "0x6089", "0x6095", "0x6096"]
+REFERENCE_SET_COUNT = 30
+REFERENCE_PROFILE_COUNT = 96
+REFERENCE_COORDINATE_COUNT = 868
+REFERENCE_PAIR_COUNT = 23669
+
+
+def parse_reference_set(row: dict[str, object]) -> list[tuple[int, int]]:
+    label = f"device-class reference set {row['set']}"
+    pairs: list[tuple[int, int]] = []
+    previous_type = -1
+    for type_name, text in row["coordinates"].items():
+        type_id = parse_hex(type_name, 2, f"{label}: invalid register type")
+        if type_id <= previous_type:
+            fail(f"{label}: register types are not ascending")
+        previous_type = type_id
+        if not isinstance(text, str) or not re.fullmatch(r"[0-9a-f]{2}( [0-9a-f]{2})*", text):
+            fail(f"{label}: invalid coordinate list for type {type_name}")
+        for item in text.split(" "):
+            pair = (type_id, int(item, 16))
+            if pairs and pairs[-1][0] == type_id and pairs[-1][1] == pair[1]:
+                fail(f"{label}: duplicated coordinate {type_id:02x}:{pair[1]:02x}")
+            if pairs and pairs[-1][0] == type_id and pairs[-1][1] > pair[1]:
+                fail(f"{label}: coordinates are not ascending")
+            pairs.append(pair)
+    if len(pairs) != row["count"]:
+        fail(f"{label}: coordinate count changed")
+    return pairs
+
+
+def reference_dictionary_index(documents: dict[str, object]) -> dict[str, set[tuple[int, int]]]:
+    index: dict[str, set[tuple[int, int]]] = {
+        "value": set(),
+        "named_bit": set(),
+        "label_only": set(),
+        "label_only_bit": set(),
+        "container": set(),
+    }
+    for slice_name in SLICE_COUNTS:
+        for entry in documents[f"dictionary/{slice_name}.json"]["entries"]:
+            type_id = int(entry["type"], 16)
+            if entry["kind"] == "value":
+                index["value"].add((type_id, int(entry["coordinate"], 16)))
+            elif entry["kind"] in LABEL_ONLY_KINDS:
+                index["label_only"].add((type_id, int(entry["coordinate"], 16)))
+                if entry["kind"] == "label_only_bit":
+                    index["label_only_bit"].add((type_id, int(entry["coordinate"], 16)))
+            else:
+                index["container"].add((type_id, int(entry["container"], 16)))
+                for bit in entry["bits"]:
+                    if "label" in bit or "label_en" in bit or "description" in bit:
+                        index["named_bit"].add((type_id, int(bit["coordinate"], 16)))
+    return index
+
+
+def reference_kind(pair: tuple[int, int], index: dict[str, set[tuple[int, int]]]) -> str:
+    if pair in index["value"]:
+        return "value_start"
+    if pair in index["named_bit"]:
+        return "named_bit"
+    if pair in index["label_only"]:
+        return "label_only"
+    if (pair[0], pair[1] // 8) in index["container"]:
+        return "unnamed_bit_in_container"
+    return "unresolved"
+
+
+def reference_detail(name: str, pair: tuple[int, int], profile_ids: list[str], index: dict[str, set[tuple[int, int]]]) -> dict[str, object]:
+    row: dict[str, object] = {"coordinate": name}
+    kind = reference_kind(pair, index)
+    if kind == "label_only":
+        row["entry"] = "label_only_bit" if pair in index["label_only_bit"] else "label_only_value"
+    if kind == "unnamed_bit_in_container":
+        row["container"] = f"{pair[0]:02x}:{pair[1] // 8:02x}"
+        row["bit"] = pair[1] % 8
+    row["profile_ids"] = profile_ids
+    return row
+
+
+def reconcile_reference_sets(users: dict[tuple[int, int], list[str]], index: dict[str, set[tuple[int, int]]]) -> dict[str, object]:
+    resolution = {kind: {"coordinates": 0, "profile_coordinate_pairs": 0} for kind in REFERENCE_KINDS}
+    detail: dict[str, list[dict[str, object]]] = {"label_only": [], "unnamed_bit_in_container": [], "unresolved": []}
+    for pair in sorted(users):
+        kind = reference_kind(pair, index)
+        profile_ids = sorted(users[pair])
+        resolution[kind]["coordinates"] += 1
+        resolution[kind]["profile_coordinate_pairs"] += len(profile_ids)
+        if kind in detail:
+            detail[kind].append(reference_detail(f"{pair[0]:02x}:{pair[1]:02x}", pair, profile_ids, index))
+    return {
+        "distinct_coordinates": len(users),
+        "profile_coordinate_pairs": sum(len(ids) for ids in users.values()),
+        "resolution": resolution,
+        **detail,
+    }
+
+
+def check_reference_membership(classes: dict[str, object], sets: list[dict[str, object]]) -> None:
+    for name in REFERENCE_CLASS_ORDER:
+        expected = sorted(row["identifier"] for row in classes[name]["identifiers"])
+        listed = sorted(identifier for row in sets if row["class"] == name for identifier in row["profile_ids"])
+        if listed != expected:
+            fail(f"device-class reference sets: profile membership of {name} changed")
+    for row in sets:
+        if row["profile_ids"] != sorted(row["profile_ids"]) or not row["profile_ids"]:
+            fail(f"device-class reference set {row['set']}: profile list changed")
+
+
+def check_reference_totals(reconciliation: dict[str, object]) -> None:
+    unresolved = reconciliation["unresolved"]
+    stored = (
+        reconciliation["profiles"],
+        reconciliation["selections"],
+        reconciliation["distinct_coordinates"],
+        reconciliation["profile_coordinate_pairs"],
+        reconciliation["resolution"],
+        [row["coordinate"] for row in reconciliation["label_only"]],
+        [row["coordinate"] for row in reconciliation["unnamed_bit_in_container"]],
+        [row["coordinate"] for row in unresolved],
+        sorted({identifier for row in unresolved for identifier in row["profile_ids"]}),
+        sum(len(row["profile_ids"]) for row in unresolved),
+    )
+    expected = (
+        REFERENCE_PROFILE_COUNT,
+        REFERENCE_SET_COUNT,
+        REFERENCE_COORDINATE_COUNT,
+        REFERENCE_PAIR_COUNT,
+        REFERENCE_RESOLUTION,
+        REFERENCE_LABEL_ONLY,
+        REFERENCE_UNNAMED,
+        REFERENCE_UNRESOLVED,
+        REFERENCE_UNRESOLVED_PROFILES,
+        REFERENCE_RESOLUTION["unresolved"]["profile_coordinate_pairs"],
+    )
+    if stored != expected:
+        fail("device-class reference reconciliation totals changed")
+
+
+def check_reference_sets(document: dict[str, object], documents: dict[str, object]) -> None:
+    if "reference_sets" not in document or "reference_reconciliation" not in document:
+        fail("device-class reference reconciliation is missing")
+    sets = document["reference_sets"]["sets"]
+    if len(sets) != REFERENCE_SET_COUNT:
+        fail("device-class reference sets: selection count changed")
+    users: dict[tuple[int, int], list[str]] = {}
+    for position, row in enumerate(sets, 1):
+        if row["set"] != position or row["class"] not in REFERENCE_CLASS_ORDER:
+            fail(f"device-class reference set {position}: set number or class changed")
+        for pair in parse_reference_set(row):
+            users.setdefault(pair, []).extend(row["profile_ids"])
+    check_reference_membership(document["classes"], sets)
+    reconciliation = document["reference_reconciliation"]
+    check_reference_totals(reconciliation)
+    recomputed = reconcile_reference_sets(users, reference_dictionary_index(documents))
+    if any(reconciliation[key] != value for key, value in recomputed.items()):
+        fail("device-class reference reconciliation does not match the dictionary")
+    print(
+        f"device-class reference sets: {len(sets)} selections, {reconciliation['profiles']} profiles, "
+        f"{reconciliation['distinct_coordinates']} coordinates, {reconciliation['profile_coordinate_pairs']} "
+        f"profile-coordinate pairs; {len(reconciliation['unresolved'])} unresolved coordinates on "
+        f"{len(REFERENCE_UNRESOLVED_PROFILES)} profiles"
+    )
+
+
 def check_register_documents(root: Path, documents: dict[str, object]) -> None:
     check_device_classes(documents["gree-vrf-can-device-classes.json"], documents["gree-vrf-can-profile.json"])
     value_types = documents["gree-vrf-can-value-types.json"]
     check_value_type_vectors(value_types)
     check_converters(root, documents["gree-vrf-can-presentation-converters.json"])
     value_ranges, bit_index = check_dictionary(documents, value_types)
+    check_reference_sets(documents["gree-vrf-can-device-classes.json"], documents)
     check_command_conflicts(documents["gree-vrf-command-map.json"], documents["dictionary/settings.json"])
     check_register_image_vectors(
         documents["gree-vrf-can-register-model-vectors.json"], {register for register, _ in bit_index}
