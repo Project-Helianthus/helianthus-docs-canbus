@@ -24,19 +24,31 @@ and coordinate. Device-class resolution updates evidence on the same member.
 The following snake_case names identify the points selected by the
 [thermal placement table](gree-vrf-can-dictionary.md#thermal-placement)
 under the [CAN naming contract](https://github.com/Project-Helianthus/helianthus-docs-canbus/blob/main/architecture/naming-contract.md).
-The managed read still uses the local member key. The consuming semantic
-contract assigns semantic resources and their relationships.
+The managed read uses the local member key. The first five rows have
+read-only correspondences in the [Gree VRF CAN thermal correspondence](https://github.com/Project-Helianthus/helianthus-docs-semantic/blob/main/api/v1/mappings/gree-vrf-can-thermal-v1.md#correspondences).
+The mode, fault and compressor rows record native names outside that partial
+mapping. The consuming semantic contract assigns semantic resources and
+their relationships.
 
 | Point name | Dictionary location | Member type | Member coordinate | Member kind |
 | --- | --- | --- | --- | --- |
-| `terminal_unit_mode` | `21:51` | `21` | `0051` | `byte` |
+| `indoor_air_temperature` | `20:00` | `20` | `0000` | `byte` |
+| `temperature_setpoint` | `73:00` | `73` | `0000` | `byte` |
+| `relative_humidity` | `20:09` | `20` | `0009` | `byte` |
+| `wired_remote_humidity` | `20:18` | `20` | `0018` | `byte` |
+| `module_running_capacity` | `31:85` | `31` | `0085` | `byte` |
+| `whole_unit_mode` | `21:51` | `21` | `0051` | `byte` |
 | `system_fault_with_shutdown` | `1e:0a` bit 1 | `1e` | `0051` | `bit` |
 | `system_fault_without_shutdown` | `1e:0a` bit 2 | `1e` | `0052` | `bit` |
 | `system_fault_unrecoverable` | `1d:0e` bit 3 | `1d` | `0073` | `bit` |
 | `system_fault_recoverable` | `1d:0e` bit 4 | `1d` | `0074` | `bit` |
 | `system_compressors_running` | `1f:0a` bit 1 | `1f` | `0051` | `bit` |
-| `indoor_air_temperature` | `20:00` | `20` | `0000` | `byte` |
-| `temperature_setpoint` | `73:00` | `73` | `0000` | `byte` |
+
+`DevGroupMode` at `21:51` reports whole-unit mode. `IDUMode` at `21:00`
+reports indoor-unit mode. The `byte` kind uses the starting byte coordinate
+for both one-byte and two-byte values. `module_running_capacity` describes
+the running capacity of the reporting module in per mille. Its target
+capacity is a separate observation at `31:87`.
 
 Unlisted points are addressed by type and coordinate within the same
 interface, family, unit and kind scope. Their dictionary label, when present,
