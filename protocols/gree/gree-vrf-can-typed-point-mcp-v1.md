@@ -85,14 +85,12 @@ is `(C - S) % 8`, least significant bit first. The dictionary position
 follows the register coordinate. The payload position follows the frame
 start.
 
-The [managed driver source](https://github.com/Project-Helianthus/helianthus-canbusreg/blob/main/driver/can_factory_namespace.go)
-defines the `canbusreg.native.point` body.
-
 The generic read returns a descriptor and a value that refer to the same
 native member. The driver registers a read member with instance scope and
 schema `canbusreg.native.point`. The descriptor identifies the namespace,
 instance and local name, and its state can carry a lifecycle generation.
-The value's encoded body carries the following fields.
+The [managed driver source](https://github.com/Project-Helianthus/helianthus-canbusreg/blob/main/driver/can_factory_namespace.go)
+defines the baseline encoded body below.
 
 | JSON field | Evidence | Representation |
 | --- | --- | --- |
@@ -106,41 +104,39 @@ The value's encoded body carries the following fields.
 | `conflict` | Dictionary annotation | Dictionary conflict text, omitted when empty. |
 | `validity` | Observation status | First applicable value: `absent` for a point marked not present, `conflict`, `label_only`, `invalid` for an unavailable decode or zero denominator, otherwise `good`. A fenced read returns `stale` in place of any of these except `absent`. |
 
-Each candidate read record contains the managed `body` above. The wrapper
-would supply the remaining record fields from the indicated evidence. A
-`null` field denotes unavailable evidence.
+The [additive registry contract](gree-vrf-receive-provider.md#additional-native-point-fields)
+requires four nullable top-level properties on that same managed body.
+The baseline body omits these properties. Under the candidate `can.v1.read`
+contract, the wrapper would project those four registry properties into the
+outer record, use the key and descriptor for `interface_instance` and
+`member`, and keep all other managed properties and their existing omission
+rules in `body`. Register decoding, dictionary selection and observation
+generation remain registry responsibilities.
 
 | JSON field | Candidate representation and source |
 | --- | --- |
 | `interface_instance` | Interface instance string from the managed key and descriptor. |
 | `member` | Local managed point member name from the managed key and descriptor. |
-| `device_identifier` | Complete native identifier at `10:04` from separately established identity evidence. Format as `0x` followed by four lowercase hexadecimal digits, or `null`. The point body and descriptor do not supply this identifier. |
-| `native_label` | Exact native dictionary label for the applicable type, coordinate and kind, or `null` when unresolved or undefined. For a bit use the selected bit's label. The point's `enumeration` labels the value. |
-| `value_type` | Exact `value_type` from the applicable dictionary entry, or `null` when unresolved or unavailable. A bit member uses the dictionary type `bits`. Preserve the type for entries with no decode rule. The descriptor schema identifies the body format. |
-| `receive_generation` | Generation that supplied the point observation as a decimal integer string, or `null` if unavailable. The body carries a receipt without a generation. Use the descriptor's `state.generation` only when it is established as the generation of that observation. |
+| `device_identifier` | Registry `device_identifier` from complete `10:04` evidence for the observation's interface, family, unit and receive lifetime. String with `0x` and four lowercase hexadecimal digits, or `null`. |
+| `native_label` | Registry `native_label` for the dictionary entry or selected bit, or `null`. `body.enumeration` remains the label for the observed value. |
+| `value_type` | Registry `value_type` from the applicable dictionary entry, including `bits` for a bit member, or `null`. |
+| `receive_generation` | Registry `receive_generation` of the retained observation as a decimal integer string, or `null`. |
 
-The managed body reports `device_class` separately from the identifier. The
-driver learns class from a complete `10:04` observation for a configured unit.
-Its family-separation test shows late identity updating the class of both
-family members while keeping their keys distinct. To populate the candidate
-`device_identifier`, require complete identity evidence for the observation's
-interface, family, unit and receive generation. Class alone cannot establish
-that identifier. Preserve an observed but unclassified identifier, with
-`unknown` for its unresolved class. Use `null` when the required identifier
-evidence is incomplete or unavailable. Where class-dependent dictionary
-selection remains unresolved, leave the affected dictionary fields `null`.
-These fields describe the native unit and its observation. Configured
-equipment and semantic resources have separate identities.
+The baseline family-separation test shows late identity updating
+`device_class` on both family members while keeping their keys distinct.
+That class update establishes no same-family identifier association for the
+other member. The registry can supply a complete, applicable identifier even
+when its class is `unknown`. These fields describe the native unit and its
+observation. Configured equipment and semantic resources have separate
+identities.
 
 The Linux virtual CAN replay checks that each current point descriptor's
 generation agrees with the current receive counter in its receive lifetime.
 Around stop and restart, a retained value, if available, is stale and keeps
-its earlier receipt. The replay does not establish a descriptor generation
-for that retained observation. The candidate keeps the observation's receipt
-and any established receive generation across partial updates and fenced
-reads. When that generation is unavailable, the candidate returns `null`.
-The replay checks the generic member read and zero gateway transmissions.
-Its evidence is limited to the simulated bus.
+its earlier receipt. Descriptor agreement for current points establishes no
+observation generation for a retained value. The replay checks the generic
+member read and zero gateway transmissions on the simulated bus. It predates
+the four-field registry contract and the candidate wrapper.
 
 - The tree at the 2026-12-14 23:49:13 UTC merge contains the member
   registration and body in `driver/can_factory_namespace.go`, class
