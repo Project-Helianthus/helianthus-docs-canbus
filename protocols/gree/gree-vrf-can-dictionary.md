@@ -127,9 +127,10 @@ Selected statements that the slice files carry:
 - `1f:00` bit 0 is the power state; the on/off setting is `6f:00` bit 0.
   `1f:00` bit 4 is the most direct indicator of running capacity; it is not
   shown to equal thermostat-on or a measured heat delivery.
-- `1e:00` bit 0 is the general indoor-unit fault flag and is not defined as
-  the OR of every fault bit. `1e:0a` bits 1 and 2 and `1d:0e` bits 3 and 4 are
-  four distinct system fault flags.
+- `1e:00` bit 0 (`IDUTotalSta`) reports the overall fault state of the
+  reporting indoor unit. The single bit reads `Error` when set and `Normal`
+  when clear, without combining other fault bits. `1e:0a` bits 1 and 2 and
+  `1d:0e` bits 3 and 4 are four distinct system fault flags.
 - `14:04`, `14:0c`, `14:10` and `14:14` are electrical quantities, not thermal
   capacities. Direction, measuring point, counter lifetime, reset and
   rollover are not established.
@@ -177,6 +178,7 @@ and relationships.
 | `wired_remote_humidity` | `20:18` | `uint8Minus100` | 1 byte | `%` |
 | `module_running_capacity` | `31:85` | `uint16` | 2 bytes | `‰` |
 | `whole_unit_mode` | `21:51` | `uint8` | 1 byte | none (enumeration) |
+| `indoor_unit_fault` | `1e:00` bit 0 | `bits` | 1 bit | none (boolean) |
 | `system_fault_with_shutdown` | `1e:0a` bit 1 | `bits` | 1 bit | none (boolean) |
 | `system_fault_without_shutdown` | `1e:0a` bit 2 | `bits` | 1 bit | none (boolean) |
 | `system_fault_unrecoverable` | `1d:0e` bit 3 | `bits` | 1 bit | none (boolean) |
