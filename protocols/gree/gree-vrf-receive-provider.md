@@ -31,8 +31,15 @@ point evidence on the existing member. Presentation results add the
 and [offline namespace replay](https://github.com/Project-Helianthus/helianthus-canbusreg/blob/b43b6ab6ec8d77e509b6f4ece1f5ca48aa408633/driver/can_factory_gree_member_test.go) cover this contract.
 
 The [typed-point MCP contract](gree-vrf-can-typed-point-mcp-v1.md#managed-namespace)
-defines `can.v1.read` over these same members, including the candidate
-record fields, ordering and result limit.
+defines the logical identifier `can.v1.read` over these same members,
+including the candidate record fields, ordering and result limit. An MCP
+client would call `can_v1_read`, the only planned Gateway MCP tool name for
+this contract, under the proposed CAN-native namespace `can_v1_`.
+Namespace admission and tool registration are pending.
+[Gateway MCP namespace contract](https://github.com/Project-Helianthus/helianthus-gateway/blob/main/docs/architecture/mcp-namespaces.md)
+
+The available generic Gateway MCP tool is `driver_member_get`, which reads
+one member by its managed key.
 
 ## Additional native point fields
 

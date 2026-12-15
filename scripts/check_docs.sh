@@ -380,8 +380,12 @@ for heading in 'Scope and Safety' 'Managed Namespace' 'Point Evidence' 'Missing 
 done
 grep -Fq 'This is a read-only contract for native observations from retained register' "$typed_point"
 grep -Fq 'defines no write, probe or request operation.' "$typed_point"
-grep -Fq 'The candidate MCP method is `can.v1.read`.' "$typed_point"
-grep -Fq 'defines `can.v1.read` over these same members' "$receive_provider"
+grep -Fq 'The logical contract identifier is `can.v1.read`.' "$typed_point"
+grep -Fq 'defines the logical identifier `can.v1.read` over these same members' "$receive_provider"
+for page in "$typed_point" "$receive_provider"; do
+  grep -Fq 'would call `can_v1_read`, the only planned Gateway MCP tool' "$page"
+  grep -Fq 'under the proposed CAN-native namespace `can_v1_`.' "$page"
+done
 python3 scripts/check_markdown_links.py protocols/gree/README.md "$register_model" "$dictionary_index" "$device_classes" "$converters" "$typed_point" "$receive_provider" protocols/gree/vrf-canbus.md protocols/gree/gree-vrf-command-map.md protocols/gree/gree-vrf-can-command-contract.md
 qualification_card='protocols/gree/gree-vrf-can-qualification-card-v1.md'
 for heading in 'Scope' 'Preconditions' 'Sanitized Replay Input' 'Expected Native Result' 'Required Negative Controls' 'Qualification Status and Handoff'; do
