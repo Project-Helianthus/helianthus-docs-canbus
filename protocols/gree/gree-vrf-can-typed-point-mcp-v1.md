@@ -11,13 +11,14 @@ the specialised state-cell projection.
 
 ## Managed Namespace
 
-The candidate MCP method is `can.v1.read`. It reads points through the
-existing generic native namespace of the managed CAN driver. The
-[managed point member contract](gree-vrf-receive-provider.md#managed-driver-native-point-members)
-defines the interface instance scope and the member name
+The candidate MCP method is `can.v1.read`. It would wrap reads through the
+existing generic native namespace of the managed CAN driver. The implemented
+gateway method is `driver_member_get`, which reads one member by its managed
+key. Each member is scoped to an interface instance and has the local name
 `point.<family>.<unit>.<type>.<coordinate>.<kind>`. The family is `data` or
 `addressed_data`. The two families remain distinct even at equal unit, type
 and coordinate. Device-class resolution updates evidence on the same member.
+[Managed point member contract](gree-vrf-receive-provider.md#managed-driver-native-point-members)
 
 ### Thermal mapping point names
 
@@ -38,6 +39,7 @@ their relationships.
 | `wired_remote_humidity` | `20:18` | `20` | `0018` | `byte` |
 | `module_running_capacity` | `31:85` | `31` | `0085` | `byte` |
 | `whole_unit_mode` | `21:51` | `21` | `0051` | `byte` |
+| `indoor_unit_fault` | `1e:00` bit 0 | `1e` | `0000` | `bit` |
 | `system_fault_with_shutdown` | `1e:0a` bit 1 | `1e` | `0051` | `bit` |
 | `system_fault_without_shutdown` | `1e:0a` bit 2 | `1e` | `0052` | `bit` |
 | `system_fault_unrecoverable` | `1d:0e` bit 3 | `1d` | `0073` | `bit` |
@@ -50,6 +52,10 @@ for both one-byte and two-byte values. `module_running_capacity` describes
 the running capacity of the reporting module in per mille. Its target
 capacity is a separate observation at `31:87`.
 
+`indoor_unit_fault` reads `IDUTotalSta` alone. A set bit means `Error` and a
+clear bit means `Normal`. It describes the reporting indoor unit. The system
+fault rows have their own coordinates and meanings.
+
 Unlisted points are addressed by type and coordinate within the same
 interface, family, unit and kind scope. Their dictionary label, when present,
 is noncanonical text. An unlisted coordinate without a typed dictionary
@@ -57,13 +63,15 @@ entry acquires no typed member from this rule.
 
 ## Point Evidence
 
-The interface instance, family, unit, type, coordinate and kind form the
-native member key outside the body. The unit in the name is the native
-register address. Addressed data uses a destination address. For data, the
-address identifies where the register is kept and the sender remains
-unresolved. A byte member uses a byte coordinate and a container uses its
-dictionary byte index. A bit member uses the absolute register bit
-coordinate `C`.
+The generic read takes a key with `namespace` (`canbusreg`), `instance`,
+`node`, and `local`. The candidate exposes that managed interface instance
+as `interface_instance` and the local name as `member`. The node scopes the
+managed read to the native device node. The local name carries the family,
+unit, type, coordinate and kind. The unit in the name is the native register
+address. Addressed data uses a destination address. For data, the address
+identifies where the register is kept and the sender remains unresolved. A
+byte member uses a byte coordinate and a container uses its dictionary byte
+index. A bit member uses the absolute register bit coordinate `C`.
 
 The [register model](gree-vrf-can-register-model.md#register-coordinates-and-frame-rules)
 locates bit `C` in dictionary container `C / 8` (integer division), at
@@ -77,6 +85,12 @@ start.
 The [managed driver source](https://github.com/Project-Helianthus/helianthus-canbusreg/blob/main/driver/can_factory_namespace.go)
 defines the `canbusreg.native.point` body.
 
+The generic read returns a descriptor and a value that refer to the same
+native member. The driver registers a read member with instance scope and
+schema `canbusreg.native.point`. The descriptor identifies the namespace,
+instance and local name, and its state can carry a lifecycle generation.
+The value's encoded body carries the following fields.
+
 | JSON field | Evidence | Representation |
 | --- | --- | --- |
 | `device_class` | Native device identity evidence | Always a string: `outdoor`, `indoor`, `hot_water`, `water_tank`, or `unknown`. |
@@ -89,27 +103,50 @@ defines the `canbusreg.native.point` body.
 | `conflict` | Dictionary annotation | Dictionary conflict text, omitted when empty. |
 | `validity` | Observation status | First applicable value: `absent` for a point marked not present, `conflict`, `label_only`, `invalid` for an unavailable decode or zero denominator, otherwise `good`. A fenced read returns `stale` in place of any of these except `absent`. |
 
-Each candidate read record contains the managed `body` above and these
-record fields. A `null` field denotes unavailable evidence.
+Each candidate read record contains the managed `body` above. The wrapper
+would supply the remaining record fields from the indicated evidence. A
+`null` field denotes unavailable evidence.
 
-| JSON field | Representation |
+| JSON field | Candidate representation and source |
 | --- | --- |
-| `interface_instance` | Interface instance string from the managed namespace. |
-| `member` | Local managed point member name. |
-| `device_identifier` | Complete native identifier at `10:04`, as a string with `0x` followed by four lowercase hexadecimal digits, or `null`. |
-| `native_label` | Exact dictionary label of this member as a string, or `null` when no label is defined. For a bit use the selected bit's label. |
-| `value_type` | Exact dictionary `value_type` as a string, or `null` if unavailable. A bit member uses the dictionary type `bits`. Preserve the type for entries with no decode rule. |
-| `receive_generation` | Generation that supplied the point observation as a decimal integer string, or `null` if unavailable. |
+| `interface_instance` | Interface instance string from the managed key and descriptor. |
+| `member` | Local managed point member name from the managed key and descriptor. |
+| `device_identifier` | Complete native identifier at `10:04` from separately established identity evidence. Format as `0x` followed by four lowercase hexadecimal digits, or `null`. The point body and descriptor do not supply this identifier. |
+| `native_label` | Exact native dictionary label for the applicable type, coordinate and kind, or `null` when unresolved or undefined. For a bit use the selected bit's label. The point's `enumeration` labels the value. |
+| `value_type` | Exact `value_type` from the applicable dictionary entry, or `null` when unresolved or unavailable. A bit member uses the dictionary type `bits`. Preserve the type for entries with no decode rule. The descriptor schema identifies the body format. |
+| `receive_generation` | Generation that supplied the point observation as a decimal integer string, or `null` if unavailable. The body carries a receipt without a generation. Use the descriptor's `state.generation` only when it is established as the generation of that observation. |
 
-The identifier and `body.device_class` describe the native unit. Resolve
-them from complete identity evidence scoped to the same interface, family,
-unit and generation. Preserve an observed but unclassified identifier with
-class `unknown`. Where identity evidence is incomplete or unavailable, use
-`null` for the identifier and `unknown` for class. A late identity
-observation in the same generation can enrich an existing member without
-moving it. The receive generation and receipt stay with the retained point
-observation across partial updates and fenced reads. These fields establish
-neither an equipment identity nor a semantic resource.
+The managed body reports `device_class` separately from the identifier. The
+driver learns class from a complete `10:04` observation for a configured unit.
+Its family-separation test shows late identity updating the class of both
+family members while keeping their keys distinct. To populate the candidate
+`device_identifier`, require complete identity evidence for the observation's
+interface, family, unit and receive generation. Class alone cannot establish
+that identifier. Preserve an observed but unclassified identifier, with
+`unknown` for its unresolved class. Use `null` when the required identifier
+evidence is incomplete or unavailable. Where class-dependent dictionary
+selection remains unresolved, leave the affected dictionary fields `null`.
+These fields describe the native unit and its observation. Configured
+equipment and semantic resources have separate identities.
+
+The Linux virtual CAN replay checks that each current point descriptor's
+generation agrees with the current receive counter in its receive lifetime.
+Around stop and restart, a retained value, if available, is stale and keeps
+its earlier receipt. The replay does not establish a descriptor generation
+for that retained observation. The candidate keeps the observation's receipt
+and any established receive generation across partial updates and fenced
+reads. When that generation is unavailable, the candidate returns `null`.
+The replay checks the generic member read and zero gateway transmissions.
+Its evidence is limited to the simulated bus.
+
+- The tree at the 2026-12-14 23:49:13 UTC merge contains the member
+  registration and body in `driver/can_factory_namespace.go`, class
+  resolution in `driver/can_factory_gree_instance.go`, and the two-family
+  test in `driver/can_factory_gree_member_test.go`.
+  [CAN registry PR #306](https://github.com/Project-Helianthus/helianthus-canbusreg/pull/306)
+- The 2026-12-14 21:10:05 UTC merge contains `TestGatewayGreeVcan` in
+  `acceptance/twohost/can/gateway_gree_linux_test.go`.
+  [Semantic documentation PR #462](https://github.com/Project-Helianthus/helianthus-docs-semantic/pull/462)
 
 ## Missing and Ambiguous Values
 
@@ -143,14 +180,19 @@ identity has two families, unit and type each in `0x00..0x7f`, and three
 kinds. An exact interface and member key selects zero or one body. The
 receive provider bounds retained images per interface.
 
-The method accepts optional exact `interface_instance` and `member` filters.
-A `member` filter requires `interface_instance`. An optional integer `limit`
+The candidate accepts optional exact `interface_instance` and `member`
+filters. A `member` filter requires `interface_instance`. It also accepts
+optional exact `unit` and `type` filters for the native address and register
+type segments of the local member name. Each uses the member's two lowercase
+hexadecimal digits, `00` through `7f`, without `0x`. For example, `unit: "20"`
+selects native address `0x20`. A measurement unit such as `℃` belongs to
+`body.unit`. Omitted filters add no restriction. An optional integer `limit`
 defaults to 256 and accepts values from 1 through 256 inclusive. Invalid
-filter combinations and limits are argument errors.
+filters, filter combinations and limits are argument errors.
 
-Select the matching registered point members, then sort by ascending
-interface instance and local member name in bytewise lexical order. The
-fixed-width hexadecimal segments put unit, type and coordinate in numeric
+Require every supplied filter to match a registered point member. Then sort
+by ascending interface instance and local member name in bytewise lexical
+order. The fixed-width hexadecimal segments put unit, type and coordinate in numeric
 order within each preceding segment. Apply the limit after sorting,
 independently of binding or publication order.
 
@@ -158,8 +200,9 @@ The result contains `records` and a boolean `truncated`. Return at most
 `limit` whole records and set `truncated` to true exactly when additional
 matching records were omitted. An empty selection returns an empty array
 with `truncated: false`. An exact lookup of an unregistered member keeps
-the managed missing-member error. Each record preserves its complete
-available native value, following the [opaque-cell evidence boundary](vrf-canbus.md#bounded-opaque-cell-projection).
+the managed missing-member error. A registered exact member excluded by
+`unit` or `type` produces an empty selection. Each record preserves its
+complete available native value, following the [opaque-cell evidence boundary](vrf-canbus.md#bounded-opaque-cell-projection).
 A record limit never trims raw bytes or replaces evidence with a summary.
 
 ## Synthetic Example
@@ -172,8 +215,24 @@ frame starts at `0x14`. The vector retains the value at `0x13` from the
 first frame and reads `0x14` from the second. The addressed-data
 member for the first bit is `point.addressed_data.20.1f.0013.bit`.
 
-This result contains one synthetic `IndoorEnvTemp` record with a
-one-millisecond receipt and a generation whose device identifier is
+For the candidate request below, the table lists synthetic registered
+members in discovery order.
+
+```json
+{"interface_instance": "example", "unit": "20", "type": "20", "limit": 1}
+```
+
+| Interface instance | Local member | Selection |
+| --- | --- | --- |
+| `example` | `point.data.20.20.0009.byte` | Matches |
+| `example` | `point.data.20.1e.0000.bit` | Different type |
+| `another` | `point.data.20.20.0000.byte` | Different instance |
+| `example` | `point.addressed_data.21.20.0000.byte` | Different unit |
+| `example` | `point.data.20.20.0000.byte` | Matches |
+
+The two matches sort with coordinate `0000` first. The limit omits `0009`,
+so `truncated` is true. The returned `IndoorEnvTemp` has a one-millisecond
+receipt and an established receive generation. Its device identifier is
 unavailable.
 
 ```json
@@ -198,6 +257,6 @@ unavailable.
       }
     }
   ],
-  "truncated": false
+  "truncated": true
 }
 ```
