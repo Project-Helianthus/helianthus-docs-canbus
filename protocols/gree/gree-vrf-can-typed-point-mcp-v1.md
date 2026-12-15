@@ -11,10 +11,17 @@ the specialised state-cell projection.
 
 ## Managed Namespace
 
-The candidate MCP method is `can.v1.read`. It would wrap reads through the
-existing generic native namespace of the managed CAN driver. The implemented
-gateway method is `driver_member_get`, which reads one member by its managed
-key. Each member is scoped to an interface instance and has the local name
+The logical contract identifier is `can.v1.read`. The candidate wraps reads
+through the existing generic native namespace of the managed CAN driver.
+An MCP client would call `can_v1_read`, the only planned Gateway MCP tool
+name for this contract, under the proposed CAN-native namespace `can_v1_`.
+The Gateway requires one owner per namespace and snake_case tool names.
+Namespace admission and tool registration are pending.
+[Gateway MCP namespace contract](https://github.com/Project-Helianthus/helianthus-gateway/blob/main/docs/architecture/mcp-namespaces.md)
+
+The available generic Gateway MCP tool is `driver_member_get`, which reads
+one member by its managed key. Each member is scoped to an interface instance
+and has the local name
 `point.<family>.<unit>.<type>.<coordinate>.<kind>`. The family is `data` or
 `addressed_data`. The two families remain distinct even at equal unit, type
 and coordinate. Device-class resolution updates evidence on the same member.
