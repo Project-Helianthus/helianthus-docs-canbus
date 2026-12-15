@@ -164,11 +164,14 @@ assigns snake_case names to selected native observations.
 
 ## Thermal placement
 
-The [Gree VRF CAN thermal correspondence](https://github.com/Project-Helianthus/helianthus-docs-semantic/blob/main/api/v1/mappings/gree-vrf-can-thermal-v1.md#correspondences)
-defines the partial read-only mapping for `20:00`, `73:00`, `20:09`,
-`20:18` and `31:85`. The other rows below record native names outside that
-partial mapping. The consuming semantic contract owns semantic identities
-and relationships.
+The [five original read-only correspondences](https://github.com/Project-Helianthus/helianthus-docs-semantic/blob/main/api/v1/mappings/gree-vrf-can-thermal-v1.md#correspondences)
+cover `20:00`, `73:00`, `20:09`, `20:18` and `31:85`. The separate
+[terminal-unit fault correspondence](https://github.com/Project-Helianthus/helianthus-docs-semantic/blob/main/api/v1/mappings/gree-vrf-can-thermal-v1.md#terminal-unit-fault)
+uses `indoor_unit_fault` at `1e:00` bit 0 as the source for
+`thermal.status.terminal_unit_fault` on the configured indoor unit. The distinct
+system fault flags, mode and compressor observations remain outside this partial
+mapping. The consuming semantic contract owns semantic identities and
+relationships.
 
 | Point name | Dictionary entry | Value type | Width | Native unit |
 | --- | --- | --- | --- | --- |

@@ -27,9 +27,12 @@ The following snake_case names identify the points selected by the
 under the [CAN naming contract](https://github.com/Project-Helianthus/helianthus-docs-canbus/blob/main/architecture/naming-contract.md).
 The managed read uses the local member key. The first five rows have
 read-only correspondences in the [Gree VRF CAN thermal correspondence](https://github.com/Project-Helianthus/helianthus-docs-semantic/blob/main/api/v1/mappings/gree-vrf-can-thermal-v1.md#correspondences).
-The mode, fault and compressor rows record native names outside that partial
-mapping. The consuming semantic contract assigns semantic resources and
-their relationships.
+The separate [terminal-unit fault correspondence](https://github.com/Project-Helianthus/helianthus-docs-semantic/blob/main/api/v1/mappings/gree-vrf-can-thermal-v1.md#terminal-unit-fault)
+uses `indoor_unit_fault` at `1e:00` bit 0 as the source for
+`thermal.status.terminal_unit_fault` on the configured indoor unit. The distinct
+system fault flags, mode and compressor observations remain outside this partial
+mapping. The consuming semantic contract assigns semantic resources and their
+relationships.
 
 | Point name | Dictionary location | Member type | Member coordinate | Member kind |
 | --- | --- | --- | --- | --- |
