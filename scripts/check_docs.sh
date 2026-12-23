@@ -383,8 +383,18 @@ grep -Fq 'defines no write, probe or request operation.' "$typed_point"
 grep -Fq 'The logical contract identifier is `can.v1.read`.' "$typed_point"
 grep -Fq 'defines the logical identifier `can.v1.read` over these same members' "$receive_provider"
 for page in "$typed_point" "$receive_provider"; do
-  grep -Fq 'would call `can_v1_read`, the only planned Gateway MCP tool' "$page"
-  grep -Fq 'under the proposed CAN-native namespace `can_v1_`.' "$page"
+  grep -Fq '`can.v1.read` is no tool.' "$page"
+  grep -Fq 'To list the points of an interface, use `driver_members_list`' "$page"
+  grep -Fq 'To read one point, call `driver_member_get`' "$page"
+  grep -Fq '`point.<family>.<unit>.<type>.<coordinate>.<kind>`' "$page"
+  if grep -Fq 'can_v1_' "$page"; then
+    echo "unbuilt CAN tool name restored: $page" >&2
+    exit 1
+  fi
+  if tr '\n' ' ' < "$page" | grep -Eiq '(admission|registration)[^.]*pending'; then
+    echo "pending tool registration restored: $page" >&2
+    exit 1
+  fi
 done
 python3 scripts/check_markdown_links.py protocols/gree/README.md "$register_model" "$dictionary_index" "$device_classes" "$converters" "$typed_point" "$receive_provider" protocols/gree/vrf-canbus.md protocols/gree/gree-vrf-command-map.md protocols/gree/gree-vrf-can-command-contract.md
 qualification_card='protocols/gree/gree-vrf-can-qualification-card-v1.md'
