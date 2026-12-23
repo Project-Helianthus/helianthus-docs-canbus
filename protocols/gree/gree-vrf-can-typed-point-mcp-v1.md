@@ -12,20 +12,42 @@ the specialised state-cell projection.
 ## Managed Namespace
 
 The logical contract identifier is `can.v1.read`. The candidate wraps reads
-through the existing generic native namespace of the managed CAN driver.
-An MCP client would call `can_v1_read`, the only planned Gateway MCP tool
-name for this contract, under the proposed CAN-native namespace `can_v1_`.
-The Gateway requires one owner per namespace and snake_case tool names.
-Namespace admission and tool registration are pending.
+through the existing generic native namespace of the managed CAN driver,
+`canbusreg`. The identifier names the record contract.
+`can.v1.read` is no tool.
+An MCP client reads these points with the generic Gateway MCP tools
+`driver_members_list` and `driver_member_get`. The record shape, filters,
+record limit and `truncated` flag on this page belong to the record contract.
+The generic tools return member entries and member values in their own shapes.
+They take no `member`, `unit`, `type` or `limit` argument.
 [Gateway MCP namespace contract](https://github.com/Project-Helianthus/helianthus-gateway/blob/main/docs/architecture/mcp-namespaces.md)
+[Gateway driver member tools](https://github.com/Project-Helianthus/helianthus-gateway/blob/main/mcp/driver_members.go)
 
-The available generic Gateway MCP tool is `driver_member_get`, which reads
-one member by its managed key. Each member is scoped to an interface instance
-and has the local name
+Each member is scoped to an interface instance and has the local name
 `point.<family>.<unit>.<type>.<coordinate>.<kind>`. The family is `data` or
 `addressed_data`. The two families remain distinct even at equal unit, type
 and coordinate. Device-class resolution updates evidence on the same member.
 [Managed point member contract](gree-vrf-receive-provider.md#managed-driver-native-point-members)
+
+### Listing and reading points
+
+To list the points of an interface, use `driver_members_list`:
+
+1. Call `driver_namespaces_list`, which takes no arguments. Take the
+   interface's instance from the `instances` of the `canbusreg` entry, and take
+   the `root` node ID.
+2. Call `driver_members_list` with `namespace` set to `canbusreg`, that
+   `instance`, `node` set to `root` and a `page_size`. For each entry of kind
+   `node`, call it again with the entry's `node`. The points are the attribute
+   entries whose `key.local` starts with `point.`.
+3. While an answer carries `next`, send it as `page_token` together with the
+   returned `cut`. A page can hold fewer entries than `page_size`, or none,
+   while `next` is present.
+
+To read one point, call `driver_member_get` with the `key` of its entry. The
+`key` holds `namespace`, `instance`, `node` and `local`, where `local` is the
+`point.<family>.<unit>.<type>.<coordinate>.<kind>` name. The result carries the
+member's descriptor and value. Listing and reading issue no bus request.
 
 ### Thermal mapping point names
 

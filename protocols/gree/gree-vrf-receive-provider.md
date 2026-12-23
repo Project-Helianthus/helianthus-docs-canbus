@@ -32,14 +32,23 @@ and [offline namespace replay](https://github.com/Project-Helianthus/helianthus-
 
 The [typed-point MCP contract](gree-vrf-can-typed-point-mcp-v1.md#managed-namespace)
 defines the logical identifier `can.v1.read` over these same members,
-including the candidate record fields, ordering and result limit. An MCP
-client would call `can_v1_read`, the only planned Gateway MCP tool name for
-this contract, under the proposed CAN-native namespace `can_v1_`.
-Namespace admission and tool registration are pending.
+including the candidate record fields, ordering and result limit. The
+identifier names the record contract.
+`can.v1.read` is no tool.
+An MCP client reads these points with the generic Gateway MCP tools.
 [Gateway MCP namespace contract](https://github.com/Project-Helianthus/helianthus-gateway/blob/main/docs/architecture/mcp-namespaces.md)
 
-The available generic Gateway MCP tool is `driver_member_get`, which reads
-one member by its managed key.
+To list the points of an interface, use `driver_members_list`. Call
+`driver_namespaces_list` first for the interface instance in its `canbusreg`
+entry and the `root` node ID. Call `driver_members_list` with `namespace` set to
+`canbusreg`, that `instance`, `node` set to `root` and a `page_size`, and call
+it again with the `node` of each entry of kind `node`. The points are the
+attribute entries whose `key.local` starts with `point.`. While an answer
+carries `next`, send it as `page_token` together with the returned `cut`.
+
+To read one point, call `driver_member_get` with the `key` of its entry:
+`namespace`, `instance`, `node` and `local`. The `local` value is the
+`point.<family>.<unit>.<type>.<coordinate>.<kind>` name described above.
 
 ## Additional native point fields
 
