@@ -200,12 +200,12 @@ complete serials.
 | Two interfaces, both V1.08. Battery ID 1 answers with serial A on one and serial B on the other. | Two battery serial reports with different serials. The equal ID joins nothing. | Whether either battery ID names one pack, how many packs exist, and whether the two reports concern one installed battery. | The operator can state which battery each interface serves. This gives no pack count and no link to a pack ID in `0x319`. |
 | Two V1.08 interfaces report the same battery ID and the same serial A. | Two reports of one serial value. | Whether this is one device seen twice, a repeated report, or a duplicate serial. | The operator can state that both views show one device. The two native reports stay separate. |
 | Two transmitters on one V1.04 or standard PCS interface. `0x312` alternates between two counts. | Raw frames only. The identifiers carry no sender address, so the stream is ambiguous. | Which transmitter sent which frame, and so every per-device value. | Nothing for these frames. Configuration cannot recover a sender that the frame does not carry. A separate interface for each device can. |
-| A LINK source changes its module: source `03` announces serial A and later serial B. | Two bindings, one after the other. The change invalidates reassembly and freshness state that depends on the first. | Whether serial A left, was readdressed, or is silent. Values of serial A do not pass to serial B. | A statement about serial A does not pass to serial B. A statement about source `03` alone cannot tell them apart. |
-| A LINK module changes its source: serial A at `03`, later at `05`. | The same serial value under two addresses, one after the other. | Whether it is the same physical module, because uniqueness and permanence are not stated. | A statement about serial A at source `03` covers only that report. The report at `05` stays without a battery until the operator states its membership too. One statement can name both sources explicitly. |
+| A LINK source changes its module: source `03` announces serial A and later serial B. | Two bindings, one after the other. The change invalidates reassembly and freshness state that depends on the first. | Whether serial A left, was readdressed, or is silent. Values of serial A do not pass to serial B. | A statement about serial A does not pass to serial B. A statement about source `03` alone cannot tell them apart. If source `03` reports serial A again in a new session, the earlier statement does not cover that report either. |
+| A LINK module changes its source: serial A at `03`, later at `05`. | The same serial value under two addresses, one after the other. | Whether it is the same physical module, because uniqueness and permanence are not stated. | A statement about serial A at source `03` covers only that source and session. The report at `05` stays without a battery until the operator states its membership too. One statement can name both sources, each with its session. |
 | Bank collision: `326` slot 1 is received in the `ordinary` and in the `parallel` bank. | Identical identifier and slot byte. No frame carries a bank selector. | Whether the two slots are the same pack. The slot number does not decide it. | The configured bank keeps the two contexts apart. It states neither that the packs differ nor that they share a battery. |
 | Group collision: `6C1` and `6C2` both report module 1. | Two keys, because the group address differs. | Whether both groups are parts of one battery. | The operator can state it for each group on that interface. |
 | Aggregate count: LINK `180F` B4 is 4, and four module sources are seen. | A count from `F4` and four separate sources. | Whether the four sources are the four counted modules. | The operator can list the modules. The count then agrees or disagrees with the list, but proves nothing. |
-| Cached serial: a master publishes `324` with slot 2 and serial A. | The endpoint reports serial A in slot 2. The sender need not be that pack. | The physical origin, the age of the cached copy, and the battery. | The operator can state the battery of serial A in slot 2 of this endpoint. This does not refresh the cached copy. |
+| Cached serial: a master publishes `324` with slot 2 and serial A. | The endpoint reports serial A in slot 2. The sender need not be that pack. | The physical origin, the age of the cached copy, and the battery. | The operator can state the battery of serial A in slot 2 of this endpoint for one identity epoch. This does not refresh the cached copy. |
 | Gateway view: upstream `312.B4` is 8, and `324` is zero. | A sum over the selected stacks. No pack is visible. | All pack identities and their division among stacks. | The operator can describe the installation, but no native pack data results from it. |
 
 ### Explicit Configuration
@@ -221,13 +221,18 @@ statement. This page defines no format for it. Such a statement:
 
 - names its subject exactly: a configured instance on one interface, or a
   reported device by its complete serial or by its slot, in one named reporting
-  context, such as the interface and source address for LINK;
+  context. That context includes the session for LINK, with the interface and
+  source address, and the identity epoch for PCS;
 - covers only the reporting contexts that it names. The same serial from
-  another interface, endpoint, group, slot, or source address is not covered
-  until a statement names that context, because uniqueness and permanence of
-  serials are not stated;
-- ends for a subject named only by address or slot when that association
-  changes, because the address can then name another pack;
+  another interface, endpoint, group, slot, or source address, or in a new
+  session or identity epoch, is not covered until a statement names that
+  context, because uniqueness and permanence of serials are not stated;
+- ends for every reported device, whether named by serial, address, or slot,
+  when its session or identity epoch ends or its association changes. A
+  replacement module can reuse both the address and the serial, so equal values
+  do not carry the statement over. If it is not known whether the association
+  continued, membership is Unknown until the operator states it again. This
+  also holds for V1.08, which defines no lifetime for a battery ID or serial;
 - supplies no missing serial, slot, count, or measurement;
 - leaves contradicting native evidence visible as a conflict, and neither side
   replaces the other.
