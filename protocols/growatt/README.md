@@ -45,6 +45,13 @@ The V1.04 documents cite published revision documents. The PCS, LINK and address
 are published at the repository owner's direction (issues #37 and #39), and
 the public-URL rule in `AGENTS.md` is waived for them only.
 
+## Pack and battery identity
+
+No profile in this directory gives a battery or a system a persistent
+identifier. The common projection states, for each profile, which pack
+identifiers exist and on which grounds packs can be grouped. See
+[pack and battery membership](growatt-low-voltage-bms-can-common-projection-v1.md#pack-and-battery-membership).
+
 ## Relationship
 
 - The same CAN identifier can carry a different layout in each set. An
