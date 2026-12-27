@@ -11,6 +11,11 @@
   asserted by configuration or observed on the wire, and states the PCS flavor
   and bank pairing; the PCS and LINK pages link the table. See the
   [topology context values](protocols/growatt/growatt-low-voltage-bms-can-common-projection-v1.md#topology-context-values).
+- The Growatt common projection states, for each documented profile, which
+  pack, battery and system identifiers exist, how long they hold and on which
+  grounds packs can be grouped. It separates native evidence, explicit operator
+  configuration and unknown membership. See
+  [Pack and Battery Membership](protocols/growatt/growatt-low-voltage-bms-can-common-projection-v1.md#pack-and-battery-membership).
 - The Gree VRF CAN page states what one interface establishes about system
   membership and unit roles. Each unresolved relation has an evidence grade.
   The unit field is a coordinate and never an identity anchor. Its
